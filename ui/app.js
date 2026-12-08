@@ -2299,6 +2299,26 @@ document.addEventListener('DOMContentLoaded', () => {
         'Paste the key (starts with sk-or-...) into the box below.',
       ],
     },
+    mistral: {
+      name: 'Mistral AI (Free Experiment Tier)',
+      envVarName: 'MISTRAL_API_KEY',
+      url: 'https://console.mistral.ai/api-keys',
+      steps: [
+        'Open Mistral Console using the button above and sign in.',
+        'Select the free Experiment tier and click "Create new key".',
+        'Copy the key and paste it (or MISTRAL_API_KEY=...) below.',
+      ],
+    },
+    huggingface: {
+      name: 'Hugging Face (Free Inference Token)',
+      envVarName: 'HF_TOKEN',
+      url: 'https://huggingface.co/settings/tokens',
+      steps: [
+        'Open Hugging Face Tokens using the button above and sign in.',
+        'Click "+ Create new token" with Read or Inference permissions.',
+        'Copy the token (starts with hf_...) and paste it below.',
+      ],
+    },
     openai: {
       name: 'OpenAI (GPT-4o / o-series)',
       envVarName: 'OPENAI_API_KEY',
@@ -2329,6 +2349,7 @@ document.addEventListener('DOMContentLoaded', () => {
   function detectProviderFromKey(key, fallback = 'gemini') {
     if (key.startsWith('AIza')) return 'gemini';
     if (key.startsWith('gsk_')) return 'groq';
+    if (key.startsWith('hf_')) return 'huggingface';
     if (key.startsWith('sk-ant-')) return 'anthropic';
     if (key.startsWith('sk-or-')) return 'openrouter';
     if (key.startsWith('sk-')) return 'openai';
@@ -2357,9 +2378,12 @@ document.addEventListener('DOMContentLoaded', () => {
   function updateByokHeaderBadge() {
     const btn = document.getElementById('btnOpenByok');
     const badge = document.getElementById('byokDetectedBadge');
+    const inlineBadge = document.getElementById('byokInlineStatusBadge');
+    const hasCloudKey = Boolean(state.byok.key && state.byok.provider !== 'local-free');
+    const shortName = (state.byok.providerName || state.byok.provider || '').split(' ')[0];
+
     if (btn) {
-      if (state.byok.key && state.byok.provider !== 'local-free') {
-        const shortName = (state.byok.providerName || state.byok.provider).split(' ')[0];
+      if (hasCloudKey) {
         btn.textContent = `🔑 AI Brain: ${shortName} (${state.byok.maskedKey})`;
         btn.className = 'md-btn md-btn-filled';
       } else {
@@ -2368,12 +2392,21 @@ document.addEventListener('DOMContentLoaded', () => {
       }
     }
     if (badge) {
-      if (state.byok.key && state.byok.provider !== 'local-free') {
+      if (hasCloudKey) {
         badge.textContent = `Connected: ${state.byok.envVarName}`;
         badge.className = 'md-chip md-chip-success';
       } else {
         badge.textContent = 'Free Local Active';
         badge.className = 'md-chip';
+      }
+    }
+    if (inlineBadge) {
+      if (hasCloudKey) {
+        inlineBadge.textContent = `Connected: ${shortName} (${state.byok.maskedKey})`;
+        inlineBadge.className = 'md-chip md-chip-success';
+      } else {
+        inlineBadge.textContent = 'Free Local ($0.00)';
+        inlineBadge.className = 'md-chip';
       }
     }
   }
@@ -2390,18 +2423,59 @@ document.addEventListener('DOMContentLoaded', () => {
 
   const byokModal = document.getElementById('byokModal');
   const btnOpenByok = document.getElementById('btnOpenByok');
+  const btnOpenByokInline = document.getElementById('btnOpenByokInline');
   const btnCloseByok = document.getElementById('btnCloseByok');
   const btnSaveByok = document.getElementById('btnSaveByok');
   const btnClearByok = document.getElementById('btnClearByok');
+  const btnTestByokPrompt = document.getElementById('btnTestByokPrompt');
+  const byokTestResultBox = document.getElementById('byokTestResultBox');
   const byokSelect = document.getElementById('byokProviderSelect');
   const byokInput = document.getElementById('byokRawInput');
 
-  if (btnOpenByok && byokModal) {
-    btnOpenByok.addEventListener('click', () => {
-      if (byokSelect) byokSelect.value = state.byok.provider || 'local-free';
-      renderByokGuide(byokSelect ? byokSelect.value : 'local-free');
-      if (byokInput) byokInput.value = state.byok.key || '';
-      byokModal.classList.add('open');
+  function openByokModal() {
+    if (!byokModal) return;
+    if (byokSelect) byokSelect.value = state.byok.provider || 'local-free';
+    renderByokGuide(byokSelect ? byokSelect.value : 'local-free');
+    if (byokInput) byokInput.value = state.byok.key || '';
+    if (byokTestResultBox) byokTestResultBox.style.display = 'none';
+    byokModal.classList.add('open');
+  }
+
+  if (btnOpenByok && byokModal) btnOpenByok.addEventListener('click', openByokModal);
+  if (btnOpenByokInline && byokModal) btnOpenByokInline.addEventListener('click', openByokModal);
+
+  if (btnTestByokPrompt && byokTestResultBox) {
+    btnTestByokPrompt.addEventListener('click', async () => {
+      const selected = byokSelect ? byokSelect.value : 'local-free';
+      const cleaned = cleanByokInput(byokInput ? byokInput.value : '');
+      const provider = cleaned ? detectProviderFromKey(cleaned, selected) : selected;
+
+      if (provider !== 'local-free' && (!cleaned || cleaned.length < 16)) {
+        byokTestResultBox.style.display = 'block';
+        byokTestResultBox.textContent = '⚠️ Paste an API key first (at least 16 chars), or choose Free Local ($0).';
+        return;
+      }
+
+      btnTestByokPrompt.disabled = true;
+      btnTestByokPrompt.textContent = '⏳ Testing...';
+      byokTestResultBox.style.display = 'block';
+      byokTestResultBox.textContent = 'Sending minimal 10-token smoke test...';
+
+      if (state.mode === 'REST') {
+        const res = await callApi('/api/byok/test-prompt', 'POST', { rawInput: cleaned, provider });
+        if (res && res.ok) {
+          byokTestResultBox.textContent = `✅ Live Test Passed (${res.providerName}, ${res.latencyMs}ms): ${res.sampleOutput || 'READY'}`;
+        } else {
+          byokTestResultBox.textContent = `❌ Live Test Failed: ${(res && (res.status || res.error)) || 'Check key or rate limits (429).'}`;
+        }
+      } else {
+        byokTestResultBox.textContent = provider === 'local-free'
+          ? '✅ Simulation Ready: Built-in Free Local rules active ($0.00).'
+          : 'ℹ️ Client-only preview mode: key format absorbed. Start local REST server to run live outbound API smoke test.';
+      }
+
+      btnTestByokPrompt.disabled = false;
+      btnTestByokPrompt.textContent = '🧪 Test Key Live';
     });
   }
 

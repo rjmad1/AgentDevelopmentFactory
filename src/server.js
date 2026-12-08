@@ -24,7 +24,7 @@ import { defaultTracer } from './telemetry.js';
 import { defaultScalingPool } from './scaling.js';
 import { SelfHealingEngine } from './self_healing.js';
 import { defaultSyncManager } from './sync.js';
-import { BYOK_PROVIDERS, absorbApiKey, probeByokProviderLive } from './byok.js';
+import { BYOK_PROVIDERS, absorbApiKey, probeByokProviderLive, testByokPrompt } from './byok.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -212,6 +212,35 @@ export function createAppHandler(customStoreDir = null, options = {}) {
         });
       } catch (err) {
         sendJson(res, 400, { valid: false, error: err.message });
+      }
+      return;
+    }
+
+    // POST /api/byok/test-prompt (Runs a minimal 10-token live smoke test against the user's BYOK key)
+    if (pathname === '/api/byok/test-prompt' && method === 'POST') {
+      try {
+        const body = await readJsonBody(req);
+        const rawInput = body.rawInput || req.headers['x-adf-byok-key'] || '';
+        const preferredProvider = body.provider || req.headers['x-adf-byok-provider'] || 'gemini';
+        const absorbed = absorbApiKey(rawInput, preferredProvider);
+
+        if (!absorbed.valid) {
+          sendJson(res, 400, { ok: false, status: 'INVALID_KEY', sampleOutput: absorbed.message });
+          return;
+        }
+
+        const testRes = await testByokPrompt(absorbed);
+        sendJson(res, 200, {
+          ok: testRes.ok,
+          provider: absorbed.provider,
+          providerName: absorbed.providerName,
+          maskedKey: absorbed.maskedKey,
+          latencyMs: testRes.latencyMs,
+          sampleOutput: testRes.sampleOutput,
+          status: testRes.status,
+        });
+      } catch (err) {
+        sendJson(res, 400, { ok: false, error: err.message });
       }
       return;
     }

@@ -1298,7 +1298,7 @@ export function executeFullSuite(runLabel) {
 
           // BYOK endpoints: catalog + .env key absorption (must mask and never echo raw secret)
           const byokList = await req(s.url + '/api/byok/providers', 'GET');
-          if (byokList.status !== 200 || !Array.isArray(byokList.body.providers) || byokList.body.providers.length < 5) {
+          if (byokList.status !== 200 || !Array.isArray(byokList.body.providers) || byokList.body.providers.length < 7) {
             throw new Error('Invalid /api/byok/providers');
           }
           const fakeGeminiKey = 'AIzaSyTestDummyKey1234567890abcd';
@@ -1314,8 +1314,25 @@ export function executeFullSuite(runLabel) {
           ) {
             throw new Error('Invalid /api/byok/verify or raw secret echoed');
           }
+          const hfVerify = await req(s.url + '/api/byok/verify', 'POST', JSON.stringify({
+            rawInput: 'HF_TOKEN=hf_TestToken1234567890abcdef',
+            liveCheck: false,
+          }));
+          if (hfVerify.status !== 200 || hfVerify.body.provider !== 'huggingface') {
+            throw new Error('Expected hf_ token to auto-detect huggingface');
+          }
           const byokBad = await req(s.url + '/api/byok/verify', 'POST', JSON.stringify({ rawInput: 'short' }));
           if (byokBad.status !== 400) throw new Error('Expected 400 on short BYOK key');
+
+          // BYOK live prompt smoke test: Free Local returns ok: true, invalid short key returns 400
+          const byokPromptLocal = await req(s.url + '/api/byok/test-prompt', 'POST', JSON.stringify({ provider: 'local-free' }));
+          if (byokPromptLocal.status !== 200 || !byokPromptLocal.body.ok) {
+            throw new Error('Expected 200 ok:true on local-free /api/byok/test-prompt');
+          }
+          const byokPromptBad = await req(s.url + '/api/byok/test-prompt', 'POST', JSON.stringify({ rawInput: 'short' }));
+          if (byokPromptBad.status !== 400) {
+            throw new Error('Expected 400 on invalid /api/byok/test-prompt');
+          }
 
           // 2. Negative / Error Boundaries
           const badJson = await req(s.url + '/api/triage', 'POST', '{not-valid-json');

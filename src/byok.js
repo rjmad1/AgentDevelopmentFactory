@@ -60,6 +60,34 @@ export const BYOK_PROVIDERS = [
     ],
   },
   {
+    id: 'mistral',
+    name: 'Mistral AI (La Plateforme)',
+    badge: 'Free Experiment Tier',
+    envVarName: 'MISTRAL_API_KEY',
+    keyPrefix: '',
+    keyUrl: 'https://console.mistral.ai/api-keys',
+    modelsEndpoint: 'https://api.mistral.ai/v1/models',
+    steps: [
+      'Open Mistral Console using the button below and select the free Experiment plan.',
+      'Click "Create new key" and copy your key.',
+      'Paste the key (or MISTRAL_API_KEY=...) below.',
+    ],
+  },
+  {
+    id: 'huggingface',
+    name: 'Hugging Face (Inference)',
+    badge: 'Free Token',
+    envVarName: 'HF_TOKEN',
+    keyPrefix: 'hf_',
+    keyUrl: 'https://huggingface.co/settings/tokens',
+    modelsEndpoint: 'https://huggingface.co/api/whoami-v2',
+    steps: [
+      'Open Hugging Face Access Tokens and sign in free.',
+      'Click "+ Create new token" with Read / Inference permissions (starts with hf_...).',
+      'Paste the token (or HF_TOKEN=...) below.',
+    ],
+  },
+  {
     id: 'openai',
     name: 'OpenAI (GPT-4o / o-series)',
     badge: 'Pay-As-You-Go',
@@ -115,6 +143,7 @@ export function extractCleanKey(rawInput) {
 export function detectByokProvider(cleanKey, preferredProvider = 'gemini') {
   if (cleanKey.startsWith('AIza')) return BYOK_PROVIDERS.find(p => p.id === 'gemini');
   if (cleanKey.startsWith('gsk_')) return BYOK_PROVIDERS.find(p => p.id === 'groq');
+  if (cleanKey.startsWith('hf_')) return BYOK_PROVIDERS.find(p => p.id === 'huggingface');
   if (cleanKey.startsWith('sk-ant-')) return BYOK_PROVIDERS.find(p => p.id === 'anthropic');
   if (cleanKey.startsWith('sk-or-')) return BYOK_PROVIDERS.find(p => p.id === 'openrouter');
   if (cleanKey.startsWith('sk-')) return BYOK_PROVIDERS.find(p => p.id === 'openai');
@@ -204,6 +233,104 @@ export async function probeByokProviderLive(absorbed) {
     return { liveVerified: false, liveStatus: `PROVIDER_HTTP_${resp.status}` };
   } catch {
     return { liveVerified: false, liveStatus: 'NETWORK_UNREACHABLE_FORMAT_VALID' };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/**
+ * Executes a minimal live inference smoke test against the selected BYOK provider.
+ * Never logs or returns the raw API key.
+ * @param {Object} absorbed - Output of absorbApiKey()
+ * @returns {Promise<{ok: boolean, latencyMs: number, sampleOutput: string, status: string}>}
+ */
+export async function testByokPrompt(absorbed) {
+  const started = Date.now();
+  if (!absorbed.valid || !absorbed.cleanKey || absorbed.provider === 'local-free') {
+    return {
+      ok: true,
+      latencyMs: 1,
+      sampleOutput: 'READY (Built-in Free Local Simulation)',
+      status: 'LOCAL_FREE_OK',
+    };
+  }
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 8000);
+  try {
+    let url = '';
+    const headers = { 'Content-Type': 'application/json' };
+    let payload = {};
+
+    if (absorbed.provider === 'gemini') {
+      url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${encodeURIComponent(absorbed.cleanKey)}`;
+      payload = { contents: [{ parts: [{ text: 'Reply with only the single word: READY' }] }] };
+    } else if (absorbed.provider === 'groq') {
+      url = 'https://api.groq.com/openai/v1/chat/completions';
+      headers.Authorization = `Bearer ${absorbed.cleanKey}`;
+      payload = { model: 'llama-3.1-8b-instant', messages: [{ role: 'user', content: 'Reply with only: READY' }], max_tokens: 10 };
+    } else if (absorbed.provider === 'openrouter') {
+      url = 'https://openrouter.ai/api/v1/chat/completions';
+      headers.Authorization = `Bearer ${absorbed.cleanKey}`;
+      payload = { model: 'meta-llama/llama-3.1-8b-instruct:free', messages: [{ role: 'user', content: 'Reply with only: READY' }], max_tokens: 10 };
+    } else if (absorbed.provider === 'mistral') {
+      url = 'https://api.mistral.ai/v1/chat/completions';
+      headers.Authorization = `Bearer ${absorbed.cleanKey}`;
+      payload = { model: 'mistral-small-latest', messages: [{ role: 'user', content: 'Reply with only: READY' }], max_tokens: 10 };
+    } else if (absorbed.provider === 'openai') {
+      url = 'https://api.openai.com/v1/chat/completions';
+      headers.Authorization = `Bearer ${absorbed.cleanKey}`;
+      payload = { model: 'gpt-4o-mini', messages: [{ role: 'user', content: 'Reply with only: READY' }], max_tokens: 10 };
+    } else if (absorbed.provider === 'anthropic') {
+      url = 'https://api.anthropic.com/v1/messages';
+      headers['x-api-key'] = absorbed.cleanKey;
+      headers['anthropic-version'] = '2023-06-01';
+      payload = { model: 'claude-3-5-haiku-latest', max_tokens: 10, messages: [{ role: 'user', content: 'Reply with only: READY' }] };
+    } else {
+      // Hugging Face whoami check
+      const live = await probeByokProviderLive(absorbed);
+      return {
+        ok: live.liveVerified,
+        latencyMs: Date.now() - started,
+        sampleOutput: live.liveVerified ? 'READY (Hugging Face Token Verified)' : live.liveStatus,
+        status: live.liveStatus,
+      };
+    }
+
+    const resp = await fetch(url, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify(payload),
+      signal: controller.signal,
+    });
+    const latencyMs = Date.now() - started;
+    if (!resp.ok) {
+      return {
+        ok: false,
+        latencyMs,
+        sampleOutput: resp.status === 429 ? 'Rate limited (429) — try another free provider or wait 60s.' : `Provider returned HTTP ${resp.status}`,
+        status: `HTTP_${resp.status}`,
+      };
+    }
+    const json = await resp.json();
+    const text =
+      json?.choices?.[0]?.message?.content ||
+      json?.candidates?.[0]?.content?.parts?.[0]?.text ||
+      json?.content?.[0]?.text ||
+      'READY';
+    return {
+      ok: true,
+      latencyMs,
+      sampleOutput: String(text).trim().slice(0, 80),
+      status: 'LIVE_PROMPT_VERIFIED',
+    };
+  } catch (err) {
+    return {
+      ok: false,
+      latencyMs: Date.now() - started,
+      sampleOutput: `Connection error: ${err.name === 'AbortError' ? 'Timed out (8s)' : 'Network unreachable'}`,
+      status: 'NETWORK_ERROR',
+    };
   } finally {
     clearTimeout(timer);
   }

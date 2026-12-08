@@ -115,6 +115,30 @@
       <!-- ========================================== -->
       <section id="view-intake" class="md-view-panel active">
 
+        <!-- Self-Service Free BYOK Quick-Start Strip -->
+        <div class="md-card" id="byokSelfServiceBanner" style="margin-bottom: 16px; padding: 14px 18px; background: var(--adf-color-surface-subtle, #f7f6f3); border: 1px solid var(--adf-color-border, #eaeaea);">
+          <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;">
+            <div style="flex: 1 1 280px; min-width: 0;">
+              <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 4px;">
+                <strong style="font-size: 14px; color: var(--md-sys-color-on-surface);">🔑 Optional: Connect a Free AI Key (BYOK)</strong>
+                <span id="byokInlineStatusBadge" class="md-chip" style="font-size: 11px;">Free Local ($0.00)</span>
+              </div>
+              <p style="font-size: 12px; color: var(--md-sys-color-on-surface-variant); margin: 0; line-height: 1.5;">
+                Works immediately at <strong>$0.00</strong> with no login. Want live cloud intelligence? Grab a free key in 30 seconds:
+                <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer" style="color: var(--md-sys-color-primary); font-weight: 600;">Google AI Studio ↗</a> ·
+                <a href="https://console.groq.com/keys" target="_blank" rel="noopener noreferrer" style="color: var(--md-sys-color-primary); font-weight: 600;">Groq ↗</a> ·
+                <a href="https://openrouter.ai/keys" target="_blank" rel="noopener noreferrer" style="color: var(--md-sys-color-primary); font-weight: 600;">OpenRouter ↗</a> ·
+                <a href="https://console.mistral.ai/api-keys" target="_blank" rel="noopener noreferrer" style="color: var(--md-sys-color-primary); font-weight: 600;">Mistral ↗</a> ·
+                <a href="https://huggingface.co/settings/tokens" target="_blank" rel="noopener noreferrer" style="color: var(--md-sys-color-primary); font-weight: 600;">Hugging Face ↗</a>.
+                <span>Keys stay in your browser only; use Free Local for sensitive/PII data.</span>
+              </p>
+            </div>
+            <div style="display: flex; align-items: center; gap: 8px; flex-shrink: 0;">
+              <button id="btnOpenByokInline" class="md-btn md-btn-tonal" type="button" style="height: 36px; font-size: 13px;">🔑 Paste &amp; Test Key</button>
+            </div>
+          </div>
+        </div>
+
         <div class="md-card md-card-elevated">
           <div class="md-card-header">
             <div>
@@ -1213,7 +1237,7 @@
                 </p>
                 <ul style="font-size: 13px; margin: 10px 0 0 16px; line-height: 1.7; color: var(--md-sys-color-on-surface);">
                   <li><strong>Open Access (No Login):</strong> Anyone can open the workspace and design agents immediately—no accounts or access tokens required.</li>
-                  <li><strong>Zero-Dollar Spending Ceiling + Optional BYOK:</strong> Runs at $0.00 locally by default, or click <strong>🔑 AI Brain</strong> in the top bar to connect your own key (<a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer">Gemini Free Tier</a>, <a href="https://console.groq.com/keys" target="_blank" rel="noopener noreferrer">Groq Free Tier</a>, <a href="https://openrouter.ai/keys" target="_blank" rel="noopener noreferrer">OpenRouter</a>, OpenAI, or Claude) stored strictly in your browser.</li>
+                  <li><strong>Zero-Dollar Spending Ceiling + Optional BYOK:</strong> Runs at $0.00 locally by default, or use the Step 1 BYOK card / <strong>🔑 AI Brain</strong> button to connect &amp; live-test your own free key (<a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer" style="color: var(--md-sys-color-primary); font-weight: 600;">Gemini Free Tier</a>, <a href="https://console.groq.com/keys" target="_blank" rel="noopener noreferrer" style="color: var(--md-sys-color-primary); font-weight: 600;">Groq Free Tier</a>, <a href="https://openrouter.ai/keys" target="_blank" rel="noopener noreferrer" style="color: var(--md-sys-color-primary); font-weight: 600;">OpenRouter</a>, <a href="https://console.mistral.ai/api-keys" target="_blank" rel="noopener noreferrer" style="color: var(--md-sys-color-primary); font-weight: 600;">Mistral</a>, <a href="https://huggingface.co/settings/tokens" target="_blank" rel="noopener noreferrer" style="color: var(--md-sys-color-primary); font-weight: 600;">Hugging Face</a>, OpenAI, or Claude) stored strictly in your browser.</li>
                   <li><strong>Pure Node.js Runtime:</strong> Zero external npm runtime dependencies (<code style="font-size: 12px;">dependencies: {}</code>) for maximum auditability and zero supply-chain risk.</li>
                   <li><strong>Air-Gapped Ready:</strong> Complete offline operation with zero data exfiltration or external telemetry calls.</li>
                 </ul>
@@ -1543,7 +1567,9 @@
           <option value="local-free">Built-in Free Local / Simulation ($0.00 • No Key Needed)</option>
           <option value="gemini">Google Gemini — AI Studio (Free Tier Available)</option>
           <option value="groq">Groq Cloud — Llama / Qwen (Free Tier • Ultra-Fast)</option>
-          <option value="openrouter">OpenRouter — 100+ Models (Free Models Included)</option>
+          <option value="openrouter">OpenRouter — 100+ Models (:free Models Included)</option>
+          <option value="mistral">Mistral AI — La Plateforme (Free Experiment Tier)</option>
+          <option value="huggingface">Hugging Face — Inference API (Free Token)</option>
           <option value="openai">OpenAI — GPT-4o / o-series (Pay-As-You-Go)</option>
           <option value="anthropic">Anthropic — Claude (Pay-As-You-Go)</option>
         </select>
@@ -1557,10 +1583,13 @@
             Get Key Here ↗
           </a>
         </div>
-        <ol id="byokGuideSteps" style="margin: 0 0 0 18px; line-height: 1.6; color: var(--md-sys-color-on-surface-variant);">
+        <ol id="byokGuideSteps" style="margin: 0 0 8px 18px; line-height: 1.6; color: var(--md-sys-color-on-surface-variant);">
           <li>No account or API key required — works immediately out of the box.</li>
           <li>Uses deterministic local rules and optional local Ollama models at $0.00 cost.</li>
         </ol>
+        <div style="font-size: 11px; color: var(--md-sys-color-on-surface-variant); border-top: 1px dashed var(--adf-color-border, #eaeaea); padding-top: 6px;">
+          🛡️ <strong>Privacy &amp; Rate-Limit Tip:</strong> Free cloud tiers have request limits (if you see <code>429</code>, wait a few seconds or switch providers) and may log prompts—keep confidential/PII data on <strong>Free Local</strong>.
+        </div>
       </div>
 
       <div class="md-input-group" style="margin-bottom: 12px;">
@@ -1571,14 +1600,17 @@
         <input type="password" id="byokRawInput" class="md-input" placeholder="Paste key (AIza..., gsk_..., sk-...) or GEMINI_API_KEY=..." autocomplete="off">
       </div>
 
-      <label style="display: flex; align-items: center; gap: 8px; font-size: 12px; margin-bottom: 14px; cursor: pointer; color: var(--md-sys-color-on-surface-variant);">
+      <label style="display: flex; align-items: center; gap: 8px; font-size: 12px; margin-bottom: 10px; cursor: pointer; color: var(--md-sys-color-on-surface-variant);">
         <input type="checkbox" id="byokLiveCheck">
-        <span>Test live connection to provider (optional, sends zero tokens)</span>
+        <span>Verify provider connection when saving</span>
       </label>
+
+      <div id="byokTestResultBox" style="display: none; font-size: 12px; padding: 10px 12px; border-radius: 8px; margin-bottom: 12px; border: 1px solid var(--adf-color-border, #eaeaea); background: var(--adf-color-surface-subtle, #f7f6f3); color: var(--md-sys-color-on-surface);"></div>
 
       <div class="md-modal-actions" style="justify-content: space-between; flex-wrap: wrap; gap: 8px;">
         <button id="btnClearByok" class="md-btn md-btn-outlined" type="button">Use Free Local ($0)</button>
-        <div style="display: flex; gap: 8px;">
+        <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+          <button id="btnTestByokPrompt" class="md-btn md-btn-tonal" type="button">🧪 Test Key Live</button>
           <button id="btnCloseByok" class="md-btn md-btn-text" type="button">Close</button>
           <button id="btnSaveByok" class="md-btn md-btn-filled" type="button">✅ Connect &amp; Absorb Key</button>
         </div>

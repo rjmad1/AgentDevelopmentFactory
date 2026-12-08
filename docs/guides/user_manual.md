@@ -48,7 +48,7 @@ Visit the printed public HTTPS URL directly—**no login or access token is requ
 `https://<your-tunnel-subdomain>.trycloudflare.com`
 
 ### Connecting an Optional AI Key (BYOK)
-By default, the platform uses **Built-in Free Local / Simulation** (`$0.00`). Users can optionally click **🔑 AI Brain: Free Local** in the header to connect their own API key from **Google Gemini** (`aistudio.google.com/apikey`), **Groq** (`console.groq.com/keys`), **OpenRouter** (`openrouter.ai/keys`), **OpenAI**, or **Anthropic**. Keys (or `.env` snippets) are auto-detected via `POST /api/byok/verify`, masked, and stored strictly in the user's browser `localStorage` without server-side persistence.
+By default, the platform uses **Built-in Free Local / Simulation** (`$0.00`). Users can optionally use the **🔑 Optional: Connect a Free AI Key (BYOK)** card on View 1 or click **🔑 AI Brain: Free Local** in the header to connect their own API key from **Google Gemini** (`aistudio.google.com/apikey`), **Groq** (`console.groq.com/keys`), **OpenRouter** (`openrouter.ai/keys`), **Mistral AI** (`console.mistral.ai/api-keys`), **Hugging Face** (`huggingface.co/settings/tokens`), **OpenAI**, or **Anthropic**. Keys (or `.env` snippets) are auto-detected via `POST /api/byok/verify`, can be end-to-end smoke-tested via **🧪 Test Key Live** (`POST /api/byok/test-prompt`), masked, and stored strictly in the user's browser `localStorage` without server-side persistence. Keep sensitive/PII workloads on **Free Local**.
 
 ---
 

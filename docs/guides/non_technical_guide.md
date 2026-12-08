@@ -41,17 +41,22 @@ When you open the web app, make sure the toggle in the top-right bar is set to *
 
 You **do not need an account or login** to open Agent Development Factory and build agents. By default, everything runs in **Built-in Free Local** mode at **\$0.00**.
 
-If you want to power your agents with an external AI brain (including **100% free-tier** cloud models), click **🔑 AI Brain: Free Local** in the top bar:
+If you want to power your agents with an external AI brain (including **100% free-tier** cloud models), use the **🔑 Optional: Connect a Free AI Key (BYOK)** card right at the top of Step 1 or click **🔑 AI Brain: Free Local** in the top bar:
 
-| AI Provider | Cost | Where to Get Your Key (1-Click Link) | How to Connect |
+| AI Provider | Cost | Where to Get Your Key (1-Click Link) | How to Connect &amp; Test |
 | :--- | :--- | :--- | :--- |
-| **Google Gemini (AI Studio)** | Free Tier Available | [aistudio.google.com/apikey](https://aistudio.google.com/apikey) | Sign in with Google → Click **Create API key** → Paste below |
-| **Groq Cloud (Llama / Qwen)** | Free Tier • Ultra-Fast | [console.groq.com/keys](https://console.groq.com/keys) | Sign up free → Click **Create API Key** → Paste below |
-| **OpenRouter (100+ Models)** | Free Models Included | [openrouter.ai/keys](https://openrouter.ai/keys) | Sign in → Click **Create Key** → Paste below |
-| **OpenAI (GPT-4o / o-series)** | Pay-As-You-Go | [platform.openai.com/api-keys](https://platform.openai.com/api-keys) | Sign in → Click **Create new secret key** → Paste below |
-| **Anthropic (Claude)** | Pay-As-You-Go | [console.anthropic.com/settings/keys](https://console.anthropic.com/settings/keys) | Sign in → Click **Create Key** → Paste below |
+| **Google Gemini (AI Studio)** | Free Tier Available | [aistudio.google.com/apikey](https://aistudio.google.com/apikey) | Sign in with Google → **Create API key** → Paste &amp; click **🧪 Test Key Live** |
+| **Groq Cloud (Llama / Qwen)** | Free Tier • Ultra-Fast | [console.groq.com/keys](https://console.groq.com/keys) | Sign up free → **Create API Key** → Paste &amp; click **🧪 Test Key Live** |
+| **OpenRouter (100+ Models)** | `:free` Models Included | [openrouter.ai/keys](https://openrouter.ai/keys) | Sign in → **Create Key** → Paste &amp; click **🧪 Test Key Live** |
+| **Mistral AI (La Plateforme)** | Free Experiment Tier | [console.mistral.ai/api-keys](https://console.mistral.ai/api-keys) | Sign in → Experiment tier → **Create new key** → Paste &amp; Test |
+| **Hugging Face (Inference)** | Free Token | [huggingface.co/settings/tokens](https://huggingface.co/settings/tokens) | Sign in → **Create new token** (`hf_...`) → Paste &amp; Test |
+| **OpenAI (GPT-4o / o-series)** | Pay-As-You-Go | [platform.openai.com/api-keys](https://platform.openai.com/api-keys) | Sign in → **Create new secret key** → Paste &amp; Test |
+| **Anthropic (Claude)** | Pay-As-You-Go | [console.anthropic.com/settings/keys](https://console.anthropic.com/settings/keys) | Sign in → **Create Key** → Paste &amp; Test |
 
-> **Zero Cognitive Load & Privacy:** You can paste a raw key (`AIza...`, `gsk_...`, `sk-...`) **or** an entire `.env` line (`GEMINI_API_KEY=...`)—the app auto-detects the provider automatically. Your key stays **strictly inside your own browser (`localStorage`)**, is never saved on the server, and is never shared with other users.
+> **Zero Cognitive Load, Live Testing &amp; Privacy:**
+> - Paste a raw key (`AIza...`, `gsk_...`, `hf_...`, `sk-...`) **or** a `.env` line (`GEMINI_API_KEY=...`) — the app auto-detects the provider automatically.
+> - Click **🧪 Test Key Live** inside the modal before saving to run a minimal 10-token smoke test and confirm your key works end-to-end.
+> - **Privacy &amp; Rate Limits:** Your key stays **strictly inside your browser (`localStorage`)** and is never saved on the server. Note that free cloud tiers have request limits (`429` if exceeded) and may log prompts—keep confidential or PII data on **Free Local**.
 
 ### Fast-Track Option B: Start From a Ready-Made Industry Blueprint
 
