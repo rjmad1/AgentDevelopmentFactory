@@ -291,25 +291,26 @@ class GuardrailEngine:
             },
         }
 
+        c_status = "VERIFIED" if policy else "NOT_RUN"
         nist_matrix = {
             "GOVERN": [
-                {"code": "GV-1.1", "status": "VERIFIED", "details": "Data classification and privacy policies enforced."},
-                {"code": "GV-1.2", "status": "VERIFIED", "details": "Declarative UniversalAgentSpec bounds tools, effects, and limits."},
-                {"code": "GV-1.3", "status": "VERIFIED", "details": "Action gates enforce cryptographic HMAC tokens on elevated actions."},
-                {"code": "GV-3.1", "status": "VERIFIED", "details": "Append-only check evidence and task ledger track decisions."},
+                {"code": "GV-1.1", "status": c_status, "details": "Data classification and privacy policies configured."},
+                {"code": "GV-1.2", "status": c_status, "details": "Declarative UniversalAgentSpec bounds tools, effects, and limits."},
+                {"code": "GV-1.3", "status": c_status, "details": "Action gates enforce cryptographic HMAC tokens on elevated actions."},
+                {"code": "GV-3.1", "status": c_status, "details": "Append-only check evidence and task ledger track decisions."},
             ],
             "MAP": [
-                {"code": "MP-1.1", "status": "VERIFIED", "details": "Input and output boundaries mapped to JSON schemas."},
-                {"code": "MP-2.3", "status": "VERIFIED", "details": "Prompt injection, symlink escape, and tool misuse categorized."},
+                {"code": "MP-1.1", "status": c_status, "details": "Input and output boundaries mapped to JSON schemas."},
+                {"code": "MP-2.3", "status": c_status, "details": "Prompt injection, symlink escape, and tool misuse categorized."},
             ],
             "MEASURE": [
-                {"code": "MS-2.2", "status": "VERIFIED", "details": "Quantitative rubrics for grounding (>=0.90) and instruction following (>=0.90)."},
-                {"code": "MS-2.7", "status": "VERIFIED", "details": "Zero-tolerance secret leak check (1.00) and SEC-01..10 adversarial test suite."},
+                {"code": "MS-2.2", "status": "POLICY_DEFINED" if policy else "NOT_RUN", "details": "Quantitative rubrics for grounding (>=0.90) and instruction following (>=0.90) configured."},
+                {"code": "MS-2.7", "status": c_status, "details": "Zero-tolerance secret/PII leak check and SEC-01..10 suite configured."},
             ],
             "MANAGE": [
-                {"code": "MG-1.1", "status": "VERIFIED", "details": "Resource ceilings on steps, tokens, wall time, and spend ceiling."},
-                {"code": "MG-2.2", "status": "VERIFIED", "details": "Fail-safe execution blocking halts any path violating certified specs."},
-                {"code": "MG-2.4", "status": "VERIFIED", "details": "Escalation protocol routes unresolvable policy blocks to human queue."},
+                {"code": "MG-1.1", "status": c_status, "details": "Resource ceilings on steps, tokens, wall time, and spend ceiling."},
+                {"code": "MG-2.2", "status": c_status, "details": "Fail-safe execution blocking halts any path violating certified specs."},
+                {"code": "MG-2.4", "status": "VERIFIED" if (policy and policy.escalation) else "NOT_RUN", "details": "Escalation protocol routes unresolvable policy blocks to human_queue."},
             ],
         }
 

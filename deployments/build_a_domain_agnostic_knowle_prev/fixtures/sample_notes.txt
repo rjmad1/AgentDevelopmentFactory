@@ -1,0 +1,2 @@
+Architecture Note: Local indexing supports markdown, text, and CSV documents.
+Verification Gate: All outputs are hashed with SHA-256 for auditability.

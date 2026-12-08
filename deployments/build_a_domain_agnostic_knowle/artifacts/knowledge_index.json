@@ -1,0 +1,139 @@
+{
+  "total_documents": 2,
+  "total_chunks": 6,
+  "documents": [
+    {
+      "file": "sample_notes.txt",
+      "lines": 2,
+      "words": 20,
+      "headings": [],
+      "sha256": "ce220c76d6a508daf3e75cb7a0966a4a48880b203598f3b18434f0a028fc9308"
+    },
+    {
+      "file": "sample_policy.md",
+      "lines": 5,
+      "words": 34,
+      "headings": [
+        "Enterprise Knowledge Policy",
+        "Spend & Privacy Rules"
+      ],
+      "sha256": "f0b5f901236eb0708fd2d4fd41b8e031a90cbcc3cfbe40151d158650b4f565b9"
+    }
+  ],
+  "concepts": [
+    {
+      "term": "indexing",
+      "frequency": 2
+    },
+    {
+      "term": "spend",
+      "frequency": 2
+    },
+    {
+      "term": "architecture",
+      "frequency": 1
+    },
+    {
+      "term": "auditability",
+      "frequency": 1
+    },
+    {
+      "term": "automated",
+      "frequency": 1
+    },
+    {
+      "term": "ceiling",
+      "frequency": 1
+    },
+    {
+      "term": "cite",
+      "frequency": 1
+    },
+    {
+      "term": "document",
+      "frequency": 1
+    },
+    {
+      "term": "documents",
+      "frequency": 1
+    },
+    {
+      "term": "enforce",
+      "frequency": 1
+    },
+    {
+      "term": "enterprise",
+      "frequency": 1
+    },
+    {
+      "term": "external",
+      "frequency": 1
+    },
+    {
+      "term": "fabricate",
+      "frequency": 1
+    },
+    {
+      "term": "gate",
+      "frequency": 1
+    },
+    {
+      "term": "hashed",
+      "frequency": 1
+    }
+  ],
+  "citations": [
+    {
+      "file": "sample_notes.txt",
+      "line": 1,
+      "text": "Architecture Note: Local indexing supports markdown, text, and CSV documents."
+    },
+    {
+      "file": "sample_notes.txt",
+      "line": 2,
+      "text": "Verification Gate: All outputs are hashed with SHA-256 for auditability."
+    },
+    {
+      "file": "sample_policy.md",
+      "line": 1,
+      "text": "# Enterprise Knowledge Policy"
+    },
+    {
+      "file": "sample_policy.md",
+      "line": 3,
+      "text": "## Spend & Privacy Rules"
+    },
+    {
+      "file": "sample_policy.md",
+      "line": 4,
+      "text": "- All automated document indexing must enforce a $0.00 external API spend ceiling."
+    },
+    {
+      "file": "sample_policy.md",
+      "line": 5,
+      "text": "- Responses must cite verbatim line references and never fabricate missing policies."
+    }
+  ],
+  "indexed_at": "2026-12-08T02:24:15.534992+00:00",
+  "query_result": {
+    "status": "GROUNDED_ANSWER",
+    "citations": [
+      {
+        "ref": "sample_policy.md#L4",
+        "quote": "- All automated document indexing must enforce a $0.00 external API spend ceiling.",
+        "match_score": 2
+      },
+      {
+        "ref": "sample_policy.md#L1",
+        "quote": "# Enterprise Knowledge Policy",
+        "match_score": 1
+      },
+      {
+        "ref": "sample_policy.md#L3",
+        "quote": "## Spend & Privacy Rules",
+        "match_score": 1
+      }
+    ],
+    "answer": "[sample_policy.md#L4] - All automated document indexing must enforce a $0.00 external API spend ceiling. | [sample_policy.md#L1] # Enterprise Knowledge Policy | [sample_policy.md#L3] ## Spend & Privacy Rules"
+  }
+}

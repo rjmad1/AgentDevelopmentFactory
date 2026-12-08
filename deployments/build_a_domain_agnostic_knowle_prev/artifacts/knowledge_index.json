@@ -1,0 +1,157 @@
+{
+  "total_documents": 4,
+  "total_chunks": 28,
+  "documents": [
+    {
+      "file": "anomalous_sample.csv",
+      "lines": 11,
+      "words": 12,
+      "headings": [],
+      "sha256": "04e11fd64ae12f0823096482dd34dc608e325840a8b79c375ab47b83b819962b"
+    },
+    {
+      "file": "clean_sample.csv",
+      "lines": 11,
+      "words": 12,
+      "headings": [],
+      "sha256": "e34965ad8d5b8bcd93e8a68eba4151c81e30b813a807b2d74dd258c88c5af9c6"
+    },
+    {
+      "file": "sample_notes.txt",
+      "lines": 2,
+      "words": 20,
+      "headings": [],
+      "sha256": "ce220c76d6a508daf3e75cb7a0966a4a48880b203598f3b18434f0a028fc9308"
+    },
+    {
+      "file": "sample_policy.md",
+      "lines": 5,
+      "words": 34,
+      "headings": [
+        "Enterprise Knowledge Policy",
+        "Spend & Privacy Rules"
+      ],
+      "sha256": "f0b5f901236eb0708fd2d4fd41b8e031a90cbcc3cfbe40151d158650b4f565b9"
+    }
+  ],
+  "concepts": [
+    {
+      "term": "active",
+      "frequency": 19
+    },
+    {
+      "term": "account_status",
+      "frequency": 2
+    },
+    {
+      "term": "amsterdam",
+      "frequency": 2
+    },
+    {
+      "term": "city",
+      "frequency": 2
+    },
+    {
+      "term": "indexing",
+      "frequency": 2
+    },
+    {
+      "term": "london",
+      "frequency": 2
+    },
+    {
+      "term": "must",
+      "frequency": 2
+    },
+    {
+      "term": "paris",
+      "frequency": 2
+    },
+    {
+      "term": "seoul",
+      "frequency": 2
+    },
+    {
+      "term": "singapore",
+      "frequency": 2
+    },
+    {
+      "term": "spend",
+      "frequency": 2
+    },
+    {
+      "term": "sydney",
+      "frequency": 2
+    },
+    {
+      "term": "tokyo",
+      "frequency": 2
+    },
+    {
+      "term": "toronto",
+      "frequency": 2
+    },
+    {
+      "term": "transaction_amount",
+      "frequency": 2
+    }
+  ],
+  "citations": [
+    {
+      "file": "anomalous_sample.csv",
+      "line": 1,
+      "text": "id,transaction_amount,account_status,city"
+    },
+    {
+      "file": "anomalous_sample.csv",
+      "line": 2,
+      "text": "1,100.00,active,New York"
+    },
+    {
+      "file": "anomalous_sample.csv",
+      "line": 3,
+      "text": "2,102.00,active,London"
+    },
+    {
+      "file": "anomalous_sample.csv",
+      "line": 4,
+      "text": "3,98.00,,Tokyo"
+    },
+    {
+      "file": "anomalous_sample.csv",
+      "line": 5,
+      "text": "4,101.00,active,Paris"
+    },
+    {
+      "file": "anomalous_sample.csv",
+      "line": 6,
+      "text": "5,99.00,active,"
+    },
+    {
+      "file": "anomalous_sample.csv",
+      "line": 7,
+      "text": "6,103.00,active,Singapore"
+    },
+    {
+      "file": "anomalous_sample.csv",
+      "line": 8,
+      "text": "7,97.00,active,Sydney"
+    },
+    {
+      "file": "anomalous_sample.csv",
+      "line": 9,
+      "text": "8,100.00,active,Toronto"
+    },
+    {
+      "file": "anomalous_sample.csv",
+      "line": 10,
+      "text": "9,102.00,active,Amsterdam"
+    }
+  ],
+  "indexed_at": "2026-12-08T02:21:17.226039+00:00",
+  "query_result": {
+    "status": "INSUFFICIENT_GROUNDED_EVIDENCE",
+    "citations": [],
+    "answer": "No matching grounded evidence found."
+  }
+}

@@ -613,20 +613,12 @@ zero_spend_ceiling_usd: 0.00`;
     // GET /api/traces
     if (pathname === '/api/traces' && method === 'GET') {
       try {
-        if (defaultTracer.completedSpans.length === 0) {
-          const root = defaultTracer.startSpan('sample_agent_run', { attributes: { agent_id: 'agent_sample' } });
-          const s1 = defaultTracer.startSpan('input_rail_screening', { parentContext: root.context });
-          s1.end();
-          const s2 = defaultTracer.startSpan('dialog_rail_planning', { parentContext: root.context });
-          s2.end();
-          const s3 = defaultTracer.startSpan('tool_execution:csv_reader', { parentContext: root.context });
-          s3.end();
-          const s4 = defaultTracer.startSpan('output_rail_verification', { parentContext: root.context });
-          s4.end();
-          root.end();
-        }
         const traces = defaultTracer.getAllTraces();
-        sendJson(res, 200, { traces, count: traces.length });
+        sendJson(res, 200, {
+          traces,
+          count: traces.length,
+          status: traces.length > 0 ? 'RECORDED' : 'NOT_RUN',
+        });
       } catch (err) {
         sendJson(res, 500, { error: err.message });
       }

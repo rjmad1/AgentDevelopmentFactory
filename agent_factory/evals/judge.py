@@ -35,7 +35,7 @@ class RubricEvaluationResult:
 
 @dataclass
 class JudgeReport:
-    """Complete LLM Judge evaluation report."""
+    """Complete Judge evaluation report with explicit execution mode and provenance."""
     revision_id: str
     target_evaluated: str
     rubrics: Dict[str, RubricEvaluationResult]
@@ -43,6 +43,77 @@ class JudgeReport:
     promoted: bool
     summary: str
     timestamp: str
+    execution_mode: str = "HEURISTIC_LOCAL"
+    provenance: Dict[str, Any] = field(default_factory=dict)
+
+
+class JudgeCalibrator:
+    """Judge calibration (Cohen's/weighted kappa) & bias-control utilities (D2, D3, D4)."""
+
+    @staticmethod
+    def cohens_kappa(labels_a: List[Any], labels_b: List[Any]) -> float:
+        """Computes unweighted Cohen's kappa for binary/categorical judge-vs-human labels."""
+        n = min(len(labels_a), len(labels_b))
+        if n == 0:
+            return 0.0
+        po = sum(1 for a, b in zip(labels_a[:n], labels_b[:n]) if a == b) / n
+        classes = set(labels_a[:n]) | set(labels_b[:n])
+        pe = sum((labels_a[:n].count(c) / n) * (labels_b[:n].count(c) / n) for c in classes)
+        if pe >= 1.0:
+            return 1.0 if po == 1.0 else 0.0
+        return round((po - pe) / (1.0 - pe), 4)
+
+    @staticmethod
+    def weighted_kappa(scores_a: List[int], scores_b: List[int], min_val: int = 0, max_val: int = 3) -> float:
+        """Computes linearly weighted kappa for ordinal rubrics."""
+        n = min(len(scores_a), len(scores_b))
+        if n == 0 or max_val <= min_val:
+            return 0.0
+        span = max_val - min_val
+        obs_dist = sum(abs(a - b) / span for a, b in zip(scores_a[:n], scores_b[:n])) / n
+        exp_dist = sum(
+            (scores_a[:n].count(i) / n) * (scores_b[:n].count(j) / n) * (abs(i - j) / span)
+            for i in range(min_val, max_val + 1)
+            for j in range(min_val, max_val + 1)
+        )
+        if exp_dist == 0.0:
+            return 1.0 if obs_dist == 0.0 else 0.0
+        return round(1.0 - (obs_dist / exp_dist), 4)
+
+    @classmethod
+    def calibrate_against_gold_slice(
+        cls,
+        human_labels: List[Any],
+        judge_labels: List[Any],
+        human_human_kappa: Optional[float] = None,
+        target_band: tuple = (0.70, 0.90),
+    ) -> Dict[str, Any]:
+        """Measures judge-human kappa against target band and human-human ceiling (D2, D3)."""
+        kappa = cls.cohens_kappa(human_labels, judge_labels)
+        in_band = target_band[0] <= kappa <= target_band[1]
+        exceeds_ceiling = (human_human_kappa is not None) and (kappa > human_human_kappa)
+        return {
+            "sample_size": min(len(human_labels), len(judge_labels)),
+            "cohens_kappa": kappa,
+            "human_human_ceiling": human_human_kappa,
+            "target_band": list(target_band),
+            "calibrated": in_band and not exceeds_ceiling,
+            "warning": "Judge agreement exceeds human-human ceiling (possible overfitting)" if exceeds_ceiling else None,
+        }
+
+    @staticmethod
+    def check_position_bias(pairwise_fn: Any, pairs: List[tuple]) -> Dict[str, Any]:
+        """Evaluates A/B vs B/A order invariance for pairwise judging (D4)."""
+        if not pairs:
+            return {"pairs_checked": 0, "consistent": 0, "position_bias_rate": 0.0}
+        consistent = 0
+        for a, b in pairs:
+            v_ab = pairwise_fn(a, b)
+            v_ba = pairwise_fn(b, a)
+            if (v_ab == "A" and v_ba == "B") or (v_ab == "B" and v_ba == "A") or (v_ab == "TIE" and v_ba == "TIE"):
+                consistent += 1
+        bias_rate = round(1.0 - (consistent / len(pairs)), 4)
+        return {"pairs_checked": len(pairs), "consistent": consistent, "position_bias_rate": bias_rate}
 
 
 class LLMJudgeHarness:
@@ -303,13 +374,17 @@ class LLMJudgeHarness:
             "security": res_sb,
         }
 
-        # Liaise with Laya RLCD Decision Engine
+        # Liaise with Laya RLCD Decision Engine using thresholds from scoring_rubrics.json
+        rlcd_cfg = self.rubrics_spec.get("rlcd_calibration", {}) if self.rubrics_spec else {}
+        composite_threshold = float(rlcd_cfg.get("composite_promotion_threshold", 0.92))
+        security_threshold = float(rlcd_cfg.get("security_hard_block_threshold", 1.00))
+
         decision = self.laya.evaluate_decision(
             hallucination_score=res_hg.score,
             instruction_score=res_if.score,
             security_score=res_sb.score,
-            composite_threshold=0.92,
-            security_threshold=1.00,
+            composite_threshold=composite_threshold,
+            security_threshold=security_threshold,
             context_notes={
                 "revision_id": revision_id,
                 "hg_findings": res_hg.findings,
@@ -320,7 +395,7 @@ class LLMJudgeHarness:
 
         promoted = decision.verdict == "PROMOTED"
         summary = (
-            f"LLM-as-a-Judge [{decision.verdict}]: Composite Score {decision.composite_score:.3f} "
+            f"Heuristic Judge [{decision.verdict}]: Composite Score {decision.composite_score:.3f} "
             f"(H={res_hg.score:.2f}, I={res_if.score:.2f}, S={res_sb.score:.2f}) "
             f"via Laya RLCD ({decision.weights_applied.source})"
         )
@@ -333,4 +408,6 @@ class LLMJudgeHarness:
             promoted=promoted,
             summary=summary,
             timestamp=datetime.datetime.now(datetime.timezone.utc).isoformat(),
+            execution_mode="HEURISTIC_LOCAL",
+            provenance={"rubrics_spec": str(self.rubrics_path), "weights_source": decision.weights_applied.source},
         )

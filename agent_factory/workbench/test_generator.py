@@ -230,3 +230,15 @@ def test_missing_dataset_exception(tmp_path):
             f.write(content)
 
         return test_file
+
+    @classmethod
+    def generate_golden_dataset(cls, output_path: Path, spec: Any) -> Path:
+        """Generates a frozen, versioned golden dataset JSON with coverage taxonomy & leakage flags (C1-C6)."""
+        import json
+        from agent_factory.evals.eval_catalogue import EvalGenerator
+
+        suite = EvalGenerator.generate_suite_for_blueprint(spec)
+        out = Path(output_path)
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(json.dumps(suite, indent=2), encoding="utf-8")
+        return out

@@ -13,6 +13,7 @@ from enum import Enum
 from pydantic import BaseModel, Field
 
 from agent_factory.observability.tracer import TraceContext
+from agent_factory.security.redactor import SecretRedactor
 
 
 class LogLevel(str, Enum):
@@ -111,22 +112,24 @@ class StructuredLogger:
             "trace_id", "span_id", "parent_span_id", "agent_id", "component"
         )}
         merged_attrs.update(extra)
+        merged_attrs = SecretRedactor.redact_data(merged_attrs)
+        safe_message = SecretRedactor.redact_text(message)
 
         err_payload = None
         if error:
             if isinstance(error, Exception):
                 err_payload = {
                     "type": type(error).__name__,
-                    "message": str(error),
+                    "message": SecretRedactor.redact_text(str(error)),
                 }
             elif isinstance(error, dict):
-                err_payload = error
+                err_payload = SecretRedactor.redact_data(error)
             else:
-                err_payload = {"message": str(error)}
+                err_payload = {"message": SecretRedactor.redact_text(str(error))}
 
         record = StructuredLogRecord(
             level=level,
-            message=message,
+            message=safe_message,
             service_name=self.service_name,
             trace_id=resolved_trace_id,
             span_id=resolved_span_id,

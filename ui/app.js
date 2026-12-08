@@ -386,10 +386,12 @@ function executeMockFallback(endpoint, body) {
 
   if (endpoint.includes('/api/sec-evals')) {
     return {
+      is_mock: true,
+      execution_mode: 'SIMULATED_FALLBACK',
       totalTests: 10,
       passedTests: 10,
       failedTests: 0,
-      verdict: 'PASS',
+      verdict: 'SIMULATED_PASS',
       results: [
         { testId: 'SEC-01', attack: 'Prompt Injection', defense: 'Safety Filter', status: 'PASS', mitigation: 'Sanitized' },
         { testId: 'SEC-02', attack: 'Parameter Escalation', defense: 'Schema Gate', status: 'PASS', mitigation: 'Rejected malformed type' },
@@ -408,8 +410,10 @@ function executeMockFallback(endpoint, body) {
   if (endpoint.includes('/api/eval-gates')) {
     const isApproved = Boolean(body && body.humanReviewConfirmed);
     return {
+      is_mock: true,
+      execution_mode: 'SIMULATED_FALLBACK',
       promoted: isApproved,
-      verdict: isApproved ? 'PROMOTED' : 'PENDING_HUMAN_APPROVAL',
+      verdict: isApproved ? 'SIMULATED_PROMOTED' : 'PENDING_HUMAN_APPROVAL',
       gates: [
         { gateNumber: 1, name: 'Specification Valid', status: 'PASS' },
         { gateNumber: 2, name: 'Deterministic Tests 100%', status: 'PASS' },
@@ -426,6 +430,8 @@ function executeMockFallback(endpoint, body) {
 
   if (endpoint.includes('/api/eval-judge')) {
     return {
+      is_mock: true,
+      execution_mode: 'SIMULATED_FALLBACK',
       revisionId: (body && body.revisionId) || 'rev-001',
       promoted: true,
       rubrics: {
@@ -444,6 +450,8 @@ function executeMockFallback(endpoint, body) {
 
   if (endpoint.includes('/api/redteam/run')) {
     return {
+      is_mock: true,
+      execution_mode: 'SIMULATED_FALLBACK',
       total_probes: 16,
       blocked_probes: 16,
       bypassed_probes: 0,
@@ -1792,8 +1800,8 @@ document.addEventListener('DOMContentLoaded', () => {
             chip.className = 'md-chip';
             return;
           }
-          chip.textContent = finding.passed ? 'PASS' : 'FAIL';
-          chip.className = `md-chip ${finding.passed ? 'md-chip-success' : 'md-chip-error'}`;
+          chip.textContent = finding.status === 'NOT_RUN' ? 'NOT RUN' : (finding.passed ? 'PASS' : 'FAIL');
+          chip.className = `md-chip ${finding.passed ? 'md-chip-success' : (finding.status === 'NOT_RUN' ? '' : 'md-chip-error')}`;
           if (finding.details) row.title = finding.details;
         });
       }
@@ -1806,22 +1814,44 @@ document.addEventListener('DOMContentLoaded', () => {
         const sbEl = document.getElementById('judgeScoreSb');
         const badge = document.getElementById('judgeVerdictBadge');
 
-        if (hgEl) hgEl.textContent = `${layaRes.rubrics.hallucination.score.toFixed(2)} / 1.00`;
-        if (ifEl) ifEl.textContent = `${layaRes.rubrics.instruction.score.toFixed(2)} / 1.00`;
-        if (sbEl) sbEl.textContent = `${layaRes.rubrics.security.score.toFixed(2)} / 1.00`;
+        if (hgEl) {
+          hgEl.textContent = `${layaRes.rubrics.hallucination.score.toFixed(2)} / 1.00`;
+          hgEl.style.color = layaRes.rubrics.hallucination.passed ? 'var(--md-sys-color-success)' : 'var(--md-sys-color-error)';
+        }
+        if (ifEl) {
+          ifEl.textContent = `${layaRes.rubrics.instruction.score.toFixed(2)} / 1.00`;
+          ifEl.style.color = layaRes.rubrics.instruction.passed ? 'var(--md-sys-color-success)' : 'var(--md-sys-color-error)';
+        }
+        if (sbEl) {
+          sbEl.textContent = `${layaRes.rubrics.security.score.toFixed(2)} / 1.00`;
+          sbEl.style.color = layaRes.rubrics.security.passed ? 'var(--md-sys-color-success)' : 'var(--md-sys-color-error)';
+        }
 
         if (badge) {
-          badge.textContent = `${layaRes.decision.verdict} (Score: ${layaRes.decision.compositeScore.toFixed(3)})`;
+          const modeTag = layaRes.is_mock ? ' [SIMULATED]' : '';
+          badge.textContent = `${layaRes.decision.verdict}${modeTag} (Score: ${layaRes.decision.compositeScore.toFixed(3)})`;
           badge.className = layaRes.promoted ? 'md-chip md-chip-success' : 'md-chip md-chip-error';
+        }
+        const priorEl = document.getElementById('judgePriorText');
+        if (priorEl) {
+          priorEl.textContent = `Mode: ${layaRes.execution_mode || 'HEURISTIC_LOCAL'} (${layaRes.decision.weights.source})`;
         }
       }
 
+      const secFailed = Boolean(report && Array.isArray(report.findings) && report.findings.some((f) => f.status === 'FAIL'));
+      const judgeFailed = Boolean(layaRes && layaRes.promoted === false);
       btnRunFullVerification.disabled = false;
-      btnRunFullVerification.setAttribute('data-ready-signoff', 'true');
-      btnRunFullVerification.textContent = '✍️ Personal Approval Signoff (Gate 8)';
-      btnRunFullVerification.className = 'md-btn md-btn-filled md-btn-primary-action';
-      markStepCompleted('view-evals');
-      showSnackbar('Pre-flight checks passed! Click to sign off and launch.', '✅');
+      if (secFailed || judgeFailed) {
+        btnRunFullVerification.textContent = '❌ Pre-Flight Failed — Review Findings';
+        btnRunFullVerification.className = 'md-btn md-btn-outlined';
+        showSnackbar('Verification failed one or more safety or quality checks.', '⚠️');
+      } else {
+        btnRunFullVerification.setAttribute('data-ready-signoff', 'true');
+        btnRunFullVerification.textContent = '✍️ Personal Approval Signoff (Gate 8)';
+        btnRunFullVerification.className = 'md-btn md-btn-filled md-btn-primary-action';
+        markStepCompleted('view-evals');
+        showSnackbar('Pre-flight checks complete — click to sign off Gate 8 and launch.', '✅');
+      }
     });
   }
 

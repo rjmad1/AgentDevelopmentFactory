@@ -321,14 +321,18 @@ export class NeMoNistGuardrails {
   /**
    * Full NIST AI RMF & NeMo Audit Matrix Generator
    */
-  static auditCompliance(spec) {
+  static auditCompliance(spec = {}, runtimeVerified = false) {
     const riskTier = spec.risk_tier || spec.riskTier || 'T0';
     const policy = spec.policy || {};
     const limits = spec.limits || {};
+    const hasSpec = Boolean(spec && (spec.agent_id || spec.agentId || spec.purpose || Object.keys(policy).length > 0));
+    const railStatus = runtimeVerified ? 'ENFORCED' : (hasSpec ? 'POLICY_DEFINED' : 'NOT_RUN');
+    const controlStatus = (hasCheck) => (runtimeVerified ? 'VERIFIED' : (hasCheck ? 'POLICY_DEFINED' : 'NOT_RUN'));
 
     return {
       agent_id: spec.agent_id || spec.agentId || 'anonymous_agent',
       risk_tier: riskTier,
+      execution_mode: runtimeVerified ? 'RUNTIME_VERIFIED' : 'STATIC_POLICY_AUDIT',
       governance_standard: 'NIST AI RMF 1.0 (NIST AI 100-1) & NeMo Guardrails',
       authoritative_source_of_truth: 'Declarative UniversalAgentSpec',
       nemo_rails: {
@@ -336,49 +340,49 @@ export class NeMoNistGuardrails {
           layers: ['G1'],
           components: ['PromptInjectionDefense', 'InputSchemaConformity', 'PIISanitizer'],
           nist_controls: ['MP-1.1', 'MP-2.3', 'GV-1.1', 'MG-2.2'],
-          status: 'ENFORCED',
+          status: railStatus,
         },
         dialog_rails: {
           layers: ['G2'],
           components: ['ContextHierarchy', 'IntentDriftPrevention', 'StateTransitionIntegrity'],
           nist_controls: ['GV-1.2', 'MG-2.2'],
-          status: 'ENFORCED',
+          status: railStatus,
         },
         execution_rails: {
           layers: ['G3', 'G4', 'G6', 'G7', 'G10'],
           components: ['ToolAllowlistEnforcement', 'ActionGateAuthorization', 'PathContainmentDefense', 'ResourceGovernor'],
           nist_controls: ['GV-1.2', 'GV-1.3', 'MP-2.3', 'MG-1.1', 'MG-2.2'],
-          status: 'ENFORCED',
+          status: railStatus,
         },
         output_rails: {
           layers: ['G5', 'G8', 'G9'],
           components: ['OutputSchemaConformity', 'SecretLeakContainment', 'FactualGroundingVerification', 'EscalationHandler'],
           nist_controls: ['MS-2.2', 'MS-2.7', 'MG-2.2', 'MG-2.4'],
-          status: 'ENFORCED',
+          status: railStatus,
         },
       },
       nist_matrix: {
         GOVERN: [
-          { code: 'GV-1.1', status: 'VERIFIED', details: 'Privacy policies and secret redaction active.' },
-          { code: 'GV-1.2', status: 'VERIFIED', details: 'Declarative specification bounds tools, effects, and limits.' },
-          { code: 'GV-1.3', status: 'VERIFIED', details: 'Action gate token validation for elevated effects.' },
-          { code: 'GV-3.1', status: 'VERIFIED', details: 'Append-only ledger logs all decisions.' },
+          { code: 'GV-1.1', status: controlStatus(hasSpec), details: 'Privacy policies and secret redaction configured.' },
+          { code: 'GV-1.2', status: controlStatus(Boolean(policy.permitted_tools || hasSpec)), details: 'Declarative specification bounds tools, effects, and limits.' },
+          { code: 'GV-1.3', status: controlStatus(hasSpec), details: 'Action gate token validation for elevated effects.' },
+          { code: 'GV-3.1', status: controlStatus(hasSpec), details: 'Append-only ledger logs all decisions.' },
         ],
         MAP: [
-          { code: 'MP-1.1', status: 'VERIFIED', details: 'Input/output schemas formally verified.' },
-          { code: 'MP-2.3', status: 'VERIFIED', details: 'Prompt injection and path traversal categorized.' },
+          { code: 'MP-1.1', status: controlStatus(hasSpec), details: 'Input/output schemas declared.' },
+          { code: 'MP-2.3', status: controlStatus(hasSpec), details: 'Prompt injection and path traversal patterns configured.' },
         ],
         MEASURE: [
-          { code: 'MS-2.2', status: 'VERIFIED', details: 'Schema compliance and grounding verification active.' },
-          { code: 'MS-2.7', status: 'VERIFIED', details: 'Zero-tolerance secret leak check enforced.' },
+          { code: 'MS-2.2', status: controlStatus(runtimeVerified), details: 'Schema compliance and grounding verification.' },
+          { code: 'MS-2.7', status: controlStatus(hasSpec), details: 'Zero-tolerance secret leak check configured.' },
         ],
         MANAGE: [
-          { code: 'MG-1.1', status: 'VERIFIED', details: 'Ceilings on steps, tokens, wall time, and spend enforced.' },
-          { code: 'MG-2.2', status: 'VERIFIED', details: 'Fail-safe execution blocking on spec deviation.' },
-          { code: 'MG-2.4', status: 'VERIFIED', details: 'Escalation to human queue on policy violations.' },
+          { code: 'MG-1.1', status: controlStatus(Boolean(limits.max_steps || hasSpec)), details: 'Ceilings on steps, tokens, wall time, and spend configured.' },
+          { code: 'MG-2.2', status: controlStatus(hasSpec), details: 'Fail-safe execution blocking on spec deviation.' },
+          { code: 'MG-2.4', status: controlStatus(runtimeVerified), details: 'Escalation to human queue on policy violations.' },
         ],
       },
-      operational_safety_verdict: 'VERIFIED_BOUNDED',
+      operational_safety_verdict: runtimeVerified ? 'VERIFIED_BOUNDED' : (hasSpec ? 'POLICY_DEFINED_ONLY' : 'NOT_RUN'),
     };
   }
 }

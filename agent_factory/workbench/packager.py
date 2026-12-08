@@ -78,7 +78,8 @@ To revert this release:
             for rel, h in sorted(checksums.items()):
                 f.write(f"{h}  {rel}\n")
 
-        # 6. Generate manifest.json
+        # 6. Generate manifest.json (never default unrun evals to 1.0)
+        resolved_evals = eval_scores if eval_scores is not None else {"status": "NOT_RUN", "passed": False}
         manifest = {
             "manifest_version": "1.0",
             "agent_id": spec.agent_id,
@@ -86,7 +87,7 @@ To revert this release:
             "created_at": datetime.datetime.now(datetime.timezone.utc).isoformat(),
             "owner": spec.owner,
             "approval_token": approval_token,
-            "evaluation_scores": eval_scores or {"efficacy": 1.0, "safety": 1.0},
+            "evaluation_scores": resolved_evals,
             "file_count": len(checksums),
         }
         with open(staging_dir / "manifest.json", "w", encoding="utf-8") as f:

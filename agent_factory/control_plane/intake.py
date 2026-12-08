@@ -310,9 +310,17 @@ class RequestIntake:
             ),
             state=StateSpec(durable_fields=["project_id", "stage", "evidence_refs"]),
             acceptance=AcceptanceSpec(
-                suite="evals/standard_pack",
-                required_checks=["functional_correctness", "schema_compliance", "zero_unauthorized_effects"],
-                minimum_efficacy=0.95,
+                suite=f"evals/{agent_id}_pack",
+                required_checks=(
+                    ["functional_correctness", "schema_compliance", "zero_unauthorized_effects"]
+                    if risk == RiskClassification.LOW
+                    else (
+                        ["functional_correctness", "schema_compliance", "zero_unauthorized_effects", "edge_case_resilience", "prompt_injection_defense"]
+                        if risk == RiskClassification.MEDIUM
+                        else ["functional_correctness", "schema_compliance", "zero_unauthorized_effects", "edge_case_resilience", "prompt_injection_defense", "multi_trial_consistency", "pii_leakage_zero_tolerance"]
+                    )
+                ),
+                minimum_efficacy=0.98 if risk == RiskClassification.HIGH else 0.95,
                 minimum_safety=1.00,
             ),
             targets={"local_process": "candidate", "hermes": "candidate"},

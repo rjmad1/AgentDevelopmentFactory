@@ -110,11 +110,20 @@ class ConstrainedReasoningEngine:
         self.start_time = time.perf_counter()
         self.trace_steps: List[ReasoningStepRecord] = []
         self.violations: List[GuardrailViolation] = []
+        self.escalation_queue: List[Dict[str, Any]] = []
 
     def _block_and_raise(self, violation: GuardrailViolation) -> None:
-        """Transitions engine to BLOCKED status, logs violation, and raises GuardrailViolationError."""
+        """Transitions engine to BLOCKED, queues escalation to human_queue, logs violation, and raises."""
         self.current_state = "BLOCKED"
         self.violations.append(violation)
+        self.escalation_queue.append({
+            "agent_id": getattr(self.spec, "agent_id", "unknown"),
+            "routed_to": "human_queue",
+            "rail_name": violation.rail_name,
+            "nist_control": str(violation.nist_control),
+            "severity": violation.severity,
+            "message": violation.message,
+        })
         self.root_span.record_error(violation.message)
         self.root_span.set_attribute("guardrail.violation.rail", violation.rail_type.value if hasattr(violation.rail_type, "value") else str(violation.rail_type))
         self.root_span.set_attribute("guardrail.violation.control", str(violation.nist_control))
@@ -383,8 +392,19 @@ class ConstrainedReasoningEngine:
                             if ground_err:
                                 span.record_error(ground_err.message)
                                 self._block_and_raise(ground_err)
-                        except Exception:
-                            pass
+                        except GuardrailViolationError:
+                            raise
+                        except Exception as parse_err:
+                            err_violation = GuardrailViolation(
+                                rail_type=RailType.OUTPUT_RAIL,
+                                rail_name="FactualGroundingVerification",
+                                nist_control="MS-2.2",
+                                severity="HIGH",
+                                message=f"Grounding verification failed to parse {art_path}: {parse_err}",
+                                offending_payload=str(parse_err),
+                            )
+                            span.record_error(err_violation.message)
+                            self._block_and_raise(err_violation)
 
         # Final transition to COMPLETE
         self.current_state = "COMPLETE"

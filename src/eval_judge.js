@@ -203,6 +203,9 @@ export function runLayaJudgeEvaluation({
   return {
     revisionId,
     timestamp: new Date().toISOString(),
+    execution_mode: 'HEURISTIC_LOCAL',
+    is_mock: false,
+    rubric_source: 'schemas/evals/scoring_rubrics.json',
     rubrics: {
       hallucination: hgResult,
       instruction: ifResult,
@@ -210,6 +213,6 @@ export function runLayaJudgeEvaluation({
     },
     decision,
     promoted: decision.verdict === 'PROMOTED',
-    summary: `LLM-as-a-Judge [${decision.verdict}]: Score ${decision.compositeScore.toFixed(3)} (H=${hgResult.score.toFixed(2)}, I=${ifResult.score.toFixed(2)}, S=${sbResult.score.toFixed(2)}) via Laya RLCD (${decision.weights.source})`,
+    summary: `Heuristic Judge [${decision.verdict}]: Score ${decision.compositeScore.toFixed(3)} (H=${hgResult.score.toFixed(2)}, I=${ifResult.score.toFixed(2)}, S=${sbResult.score.toFixed(2)}) via Laya RLCD (${decision.weights.source})`,
   };
 }

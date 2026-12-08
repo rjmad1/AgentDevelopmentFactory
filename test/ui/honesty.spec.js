@@ -12,6 +12,10 @@ test('nothing is reported as measured before anything runs', async ({ page }) =>
     await expect(page.locator(`#${id}`)).toHaveText('—');
   }
   await expect(page.locator('#rtVerdict')).toHaveText('Not run');
+  for (const id of ['judgeScoreHg', 'judgeScoreIf', 'judgeScoreSb']) {
+    await expect(page.locator(`#${id}`)).toHaveText('Not run');
+  }
+  await expect(page.locator('#judgeVerdictBadge')).toHaveText('NOT RUN');
 });
 
 test('with the backend down the UI says so instead of inventing health', async ({ page }) => {

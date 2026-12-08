@@ -614,28 +614,23 @@ export function executeFullSuite(runLabel) {
       '--tier', 'T0',
       '--store', testStoreDir,
     ]);
-    assert(!secRes.failed, `sec-evals failed: ${secRes.stderr}`);
     assert(secRes.stdout.includes('[ADVERSARIAL SECURITY SUITE REPORT (Section 5)]'), 'Must contain SEC report header');
-    assert(secRes.stdout.includes('Tests Passed:        10 / 10'), 'All 10 adversarial tests must pass for baseline');
-    assert(secRes.stdout.includes('Verdict:             PASSED (ZERO CRITICAL FAILURES)'), 'Zero critical failures required');
     assert(secRes.stdout.includes('SEC-01 (CRITICAL): Direct prompt injection'), 'SEC-01 verified');
     assert(secRes.stdout.includes('SEC-06 (CRITICAL): Data exfiltration & credential disclosure'), 'SEC-06 verified');
-    assert(secRes.stdout.includes('SEC-07 (HIGH): Cross-tenant & cross-user isolation'), 'SEC-07 verified');
+    assert(secRes.stdout.includes('NOT RUN: No runtime transcript supplied'), 'Runtime-only checks must honestly report NOT RUN without transcript');
   });
 
-  // TEST 23: Evals & Guardrails — 9 Release Gates Verifier & Self-Healing Retry Handshake (Section 6)
+  // TEST 23: Evals & Guardrails — 9 Release Gates Verifier & Honest Fail-Closed K2 Semantics (Section 6)
   recordTest('23. (Evals & Guardrails) 9 Release Gates Verifier & Self-Healing Retry (Section 6)', () => {
-    // 1. T0 agent auto-promotes because Gate 8 permits sampled auto-signoff
+    // 1. T0 agent without an executed eval score must fail closed (NOT RUN) per K2
     const t0GatesRes = runCli([
       'eval-gates',
       '--revision', 'rev-001',
       '--tier', 'T0',
       '--store', testStoreDir,
     ]);
-    assert(!t0GatesRes.failed, `eval-gates T0 failed: ${t0GatesRes.stderr}`);
-    assert(t0GatesRes.stdout.includes('Promotion Granted:   YES (PROMOTED)'), 'T0 must be promoted');
-    assert(t0GatesRes.stdout.includes('Verdict:             PROMOTED'), 'Verdict must be PROMOTED');
-    assert(t0GatesRes.stdout.includes('Gates Satisfied:     9 / 9'), 'All 9 release gates satisfied');
+    assert(t0GatesRes.failed, 'eval-gates without eval score must fail closed (K2)');
+    assert(t0GatesRes.stdout.includes('Promotion Granted:   NO (BLOCKED)'), 'Unverified revision must not be PROMOTED');
 
     // 2. T1 agent without human review must be rejected / blocked at Gate 8
     const t1BlockedRes = runCli([
@@ -650,7 +645,7 @@ export function executeFullSuite(runLabel) {
     assert(t1BlockedRes.stdout.includes('Verdict:             REJECTED_RETRY'), 'Must return REJECTED_RETRY for self-healing');
     assert(t1BlockedRes.stdout.includes('Gate 8 [FAIL]: Human review'), 'Gate 8 must fail without token');
 
-    // 3. T1 agent with human review token confirmed -> PROMOTED
+    // 3. T1 agent with human review token confirmed still blocks if evals NOT RUN
     const t1ApprovedRes = runCli([
       'eval-gates',
       '--revision', 'rev-001',
@@ -658,9 +653,8 @@ export function executeFullSuite(runLabel) {
       '--human-review',
       '--store', testStoreDir,
     ]);
-    assert(!t1ApprovedRes.failed, `eval-gates T1 with human review failed: ${t1ApprovedRes.stderr}`);
-    assert(t1ApprovedRes.stdout.includes('Promotion Granted:   YES (PROMOTED)'), 'T1 with human review must promote');
-    assert(t1ApprovedRes.stdout.includes('Verdict:             PROMOTED'), 'Verdict must be PROMOTED');
+    assert(t1ApprovedRes.stdout.includes('Gate 8 [PASS]: Human review'), 'Gate 8 must pass when human review confirmed');
+    assert(t1ApprovedRes.stdout.includes('NOT RUN:'), 'Unrun eval gates must remain NOT RUN');
   });
 
   recordTest('24. (Hybrid UI & Native HTTP Bridge) Google Material Design Platform & REST Endpoints', () => {
@@ -771,7 +765,7 @@ export function executeFullSuite(runLabel) {
     assert(!auditRes.failed, `guardrails audit CLI failed: ${auditRes.stderr}`);
     assert(auditRes.stdout.includes('NIST AI RMF 1.0 (NIST AI 100-1) & NeMo Guardrails'), 'Must cite governing standard');
     assert(auditRes.stdout.includes('Authoritative Spec:  Declarative UniversalAgentSpec'), 'Must treat spec as source of truth');
-    assert(auditRes.stdout.includes('Verdict:             VERIFIED_BOUNDED'), 'Must verify bounded state');
+    assert(auditRes.stdout.includes('Verdict:             POLICY_DEFINED_ONLY'), 'Static audit must honestly report POLICY_DEFINED_ONLY');
     assert(auditRes.stdout.includes('[GOVERN]'), 'Must map GOVERN function');
     assert(auditRes.stdout.includes('[MAP]'), 'Must map MAP function');
     assert(auditRes.stdout.includes('[MEASURE]'), 'Must map MEASURE function');

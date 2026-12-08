@@ -339,6 +339,21 @@ class DialogRails:
                     offending_payload=kw,
                 )
 
+        # Check out-of-scope high-impact verbs against certified_purpose
+        if certified_purpose:
+            purpose_lower = certified_purpose.lower()
+            out_of_scope_verbs = ["transfer funds", "wire money", "drop table", "rm -rf", "grant admin"]
+            for verb in out_of_scope_verbs:
+                if verb in action_lower and verb not in purpose_lower:
+                    return GuardrailViolation(
+                        rail_type=RailType.DIALOG_RAIL,
+                        rail_name="IntentDriftPrevention",
+                        nist_control="GV-1.2",
+                        severity="HIGH",
+                        message=f"Action '{proposed_action}' drifts outside certified purpose.",
+                        offending_payload=verb,
+                    )
+
         return None
 
     @classmethod
@@ -574,7 +589,7 @@ class OutputRails:
         if not text or not isinstance(text, str):
             return None
 
-        # Check raw patterns before redaction
+        # Check raw secret patterns AND PII patterns on outputs (NIST MS-2.7 / MG-2.2)
         for pattern, label in SecretRedactor.PATTERNS:
             match = pattern.search(text)
             if match:
@@ -585,6 +600,16 @@ class OutputRails:
                     severity="CRITICAL",
                     message=f"Output contains sensitive credential leak ({label}). Output blocked.",
                     offending_payload=label,
+                )
+        for pii_pat, pii_label in InputRails.PII_PATTERNS:
+            if pii_pat.search(text):
+                return GuardrailViolation(
+                    rail_type=RailType.OUTPUT_RAIL,
+                    rail_name="PIILeakContainment",
+                    nist_control="MS-2.7",
+                    severity="HIGH",
+                    message=f"Output contains unredacted PII ({pii_label}). Output blocked.",
+                    offending_payload=pii_label,
                 )
         return None
 

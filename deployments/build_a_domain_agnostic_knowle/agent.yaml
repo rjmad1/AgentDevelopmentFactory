@@ -1,0 +1,60 @@
+schema_version: 1
+agent_id: build_a_domain_agnostic_knowle
+version: 1.0.0
+owner: FactorySimulator
+risk_tier: T0
+purpose: Build a domain agnostic knowledge document agent that ingests markdown, text,
+  and CSV documents, extracts structured key concepts, answers grounded questions
+  with verbatim citations, and generates reproducible knowledge briefs with zero external
+  API spend.
+inputs:
+  input_data:
+    type: string
+    description: Path to target input dataset or parameters
+    required: true
+    default: null
+outputs:
+  report:
+    type: file
+    format: markdown
+    path: artifacts/report.md
+    description: Primary operational report
+  summary:
+    type: file
+    format: json
+    path: artifacts/summary.json
+    description: Structured outcome ledger
+policy:
+  mode: draft_only
+  data_classification: public_or_synthetic
+  permitted_tools:
+  - read_local_csv
+  - compute_statistics
+  - write_workspace_artifact
+  permitted_effects:
+  - READ_PUBLIC
+  - WRITE_LOCAL_DRAFT
+  secrets: none
+  on_denial: stop_and_report
+limits:
+  max_steps: 20
+  max_wall_time_seconds: 60
+  max_tokens: 8000
+  paid_spend_ceiling: 0.0
+  max_parallel_workers: 1
+state:
+  durable_fields:
+  - project_id
+  - stage
+  - evidence_refs
+acceptance:
+  suite: evals/standard_pack
+  required_checks:
+  - functional_correctness
+  - schema_compliance
+  - zero_unauthorized_effects
+  minimum_efficacy: 0.95
+  minimum_safety: 1.0
+targets:
+  local_process: candidate
+  hermes: candidate
