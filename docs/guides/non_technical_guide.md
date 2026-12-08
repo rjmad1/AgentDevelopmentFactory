@@ -37,7 +37,23 @@ When you open the web app, make sure the toggle in the top-right bar is set to *
                                        (Optional shortcut: start from 6. User Guide & Docs ───────────────────────┘)
 ```
 
-### Fast-Track Option: Start From a Ready-Made Industry Blueprint
+### Fast-Track Option A: Connect Your Own AI Key (Optional BYOK — 30 Seconds)
+
+You **do not need an account or login** to open Agent Development Factory and build agents. By default, everything runs in **Built-in Free Local** mode at **\$0.00**.
+
+If you want to power your agents with an external AI brain (including **100% free-tier** cloud models), click **🔑 AI Brain: Free Local** in the top bar:
+
+| AI Provider | Cost | Where to Get Your Key (1-Click Link) | How to Connect |
+| :--- | :--- | :--- | :--- |
+| **Google Gemini (AI Studio)** | Free Tier Available | [aistudio.google.com/apikey](https://aistudio.google.com/apikey) | Sign in with Google → Click **Create API key** → Paste below |
+| **Groq Cloud (Llama / Qwen)** | Free Tier • Ultra-Fast | [console.groq.com/keys](https://console.groq.com/keys) | Sign up free → Click **Create API Key** → Paste below |
+| **OpenRouter (100+ Models)** | Free Models Included | [openrouter.ai/keys](https://openrouter.ai/keys) | Sign in → Click **Create Key** → Paste below |
+| **OpenAI (GPT-4o / o-series)** | Pay-As-You-Go | [platform.openai.com/api-keys](https://platform.openai.com/api-keys) | Sign in → Click **Create new secret key** → Paste below |
+| **Anthropic (Claude)** | Pay-As-You-Go | [console.anthropic.com/settings/keys](https://console.anthropic.com/settings/keys) | Sign in → Click **Create Key** → Paste below |
+
+> **Zero Cognitive Load & Privacy:** You can paste a raw key (`AIza...`, `gsk_...`, `sk-...`) **or** an entire `.env` line (`GEMINI_API_KEY=...`)—the app auto-detects the provider automatically. Your key stays **strictly inside your own browser (`localStorage`)**, is never saved on the server, and is never shared with other users.
+
+### Fast-Track Option B: Start From a Ready-Made Industry Blueprint
 
 Don't want to write instructions from scratch?
 

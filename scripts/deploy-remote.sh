@@ -20,16 +20,8 @@ if [[ "${1:-}" == "--down" ]]; then
     exit 0
 fi
 
-TOKEN="${1:-}"
-if [[ -z "$TOKEN" ]]; then
-    TOKEN="$(openssl rand -hex 32 2>/dev/null || date +%s | sha256sum | head -c 64)"
-    echo "[SECURITY] Generated cryptographically strong remote access token."
-else
-    echo "[SECURITY] Using user-specified remote access token."
-fi
-
-export ADF_ACCESS_TOKEN="$TOKEN"
-echo "[SECURITY] Token authorization gate strictly active on all API endpoints."
+# 1. Open Ecosystem Access (No login required; users bring their own optional LLM keys via BYOK)
+echo "[ACCESS] Open ecosystem access enabled (no login token required; optional BYOK per browser)."
 
 docker --version >/dev/null 2>&1 || { echo "[FAIL] Docker daemon is not running."; exit 1; }
 
@@ -59,13 +51,11 @@ echo ""
 echo "=================================================================="
 echo "  ✅ ADF SECURE REMOTE ECOSYSTEM IS LIVE & GLOBALLY ACCESSIBLE!  "
 echo "=================================================================="
-echo "  🌐 Public HTTPS Domain:      $TUNNEL_URL"
-echo "  🔑 Authenticated URL:        $TUNNEL_URL/?token=$TOKEN"
-echo "  🛡️ Security Access Token:    $TOKEN"
+echo "  🌐 Public HTTPS URL:         $TUNNEL_URL"
+echo "  🔑 AI Mode:                  Open Access + Optional BYOK (Browser-Local)"
 echo "  📊 Prometheus Metrics:       $TUNNEL_URL/metrics"
 echo "  🩺 SRE Liveness Probe:       $TUNNEL_URL/healthz"
 echo "  🩺 SRE Readiness Probe:      $TUNNEL_URL/readyz"
 echo "  💰 Operational Cost:         \$0.00 USD (100% Free Utilities)"
 echo "=================================================================="
-echo "Security: All mutating API calls require Authorization: Bearer <token>"
 echo "To tear down remote accessibility: ./scripts/deploy-remote.sh --down"

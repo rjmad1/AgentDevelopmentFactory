@@ -26,6 +26,7 @@
         <button id="modeTechBtn" class="md-mode-switch-btn" type="button">⚙️ Technical Details</button>
       </div>
 
+      <button id="btnOpenByok" class="md-btn md-btn-tonal" style="margin-right: 4px; font-size: 13px; height: 36px; padding: 0 12px;" type="button" title="Connect your own optional AI API key (stored in your browser only)">🔑 AI Brain: Free Local</button>
       <button id="btnHeaderDocs" class="md-btn md-btn-outlined" style="margin-right: 4px; font-size: 13px; height: 36px; padding: 0 12px;" type="button" title="Open User Guide and Multi-Industry Agent Blueprints">📚 Docs & Recipes</button>
       <div id="doctorHealthBadge" class="md-chip" role="status">
         <span class="md-badge-dot" aria-hidden="true"></span>
@@ -1211,8 +1212,8 @@
                   Agent Development Factory (ADF) is a spec-driven multi-agent assembly platform. Every agent begins as a verified contract with deterministic behavioral constraints before any code runs.
                 </p>
                 <ul style="font-size: 13px; margin: 10px 0 0 16px; line-height: 1.7; color: var(--md-sys-color-on-surface);">
-                  <li><strong>Zero-Dollar Spending Ceiling:</strong> The platform operates with a strict $0.00 USD invariant—zero proprietary API tokens or cloud subscriptions required.</li>
-                  <li><strong>Local SLM Orchestration:</strong> Powered by local models (Ollama Qwen 2.5, Llama 3.2) or deterministic rule-based engines.</li>
+                  <li><strong>Open Access (No Login):</strong> Anyone can open the workspace and design agents immediately—no accounts or access tokens required.</li>
+                  <li><strong>Zero-Dollar Spending Ceiling + Optional BYOK:</strong> Runs at $0.00 locally by default, or click <strong>🔑 AI Brain</strong> in the top bar to connect your own key (<a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer">Gemini Free Tier</a>, <a href="https://console.groq.com/keys" target="_blank" rel="noopener noreferrer">Groq Free Tier</a>, <a href="https://openrouter.ai/keys" target="_blank" rel="noopener noreferrer">OpenRouter</a>, OpenAI, or Claude) stored strictly in your browser.</li>
                   <li><strong>Pure Node.js Runtime:</strong> Zero external npm runtime dependencies (<code style="font-size: 12px;">dependencies: {}</code>) for maximum auditability and zero supply-chain risk.</li>
                   <li><strong>Air-Gapped Ready:</strong> Complete offline operation with zero data exfiltration or external telemetry calls.</li>
                 </ul>
@@ -1524,6 +1525,63 @@
       <div class="md-modal-actions">
         <button id="btnCancelHitl" class="md-btn md-btn-text" type="button">Cancel</button>
         <button id="btnConfirmHitl" class="md-btn md-btn-filled" type="button">Grant Approval & Launch</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Optional BYOK (Bring Your Own AI Key) Setup Modal -->
+  <div class="md-modal-backdrop" id="byokModal">
+    <div class="md-modal" style="max-width: 560px;">
+      <h3 class="md-modal-title">🔑 Connect Your AI Brain (Optional BYOK)</h3>
+      <p style="font-size: 13px; color: var(--md-sys-color-on-surface-variant); margin-bottom: 14px;">
+        No account or login is needed to use Agent Development Factory. Stay on <strong>Free Local</strong> at $0.00, or paste your own AI key below—keys stay strictly in <strong>your browser only</strong>.
+      </p>
+
+      <div class="md-input-group" style="margin-bottom: 14px;">
+        <label class="md-label" for="byokProviderSelect">1. Choose an AI Provider (Free Tiers Listed First)</label>
+        <select id="byokProviderSelect" class="md-select" style="width: 100%;">
+          <option value="local-free">Built-in Free Local / Simulation ($0.00 • No Key Needed)</option>
+          <option value="gemini">Google Gemini — AI Studio (Free Tier Available)</option>
+          <option value="groq">Groq Cloud — Llama / Qwen (Free Tier • Ultra-Fast)</option>
+          <option value="openrouter">OpenRouter — 100+ Models (Free Models Included)</option>
+          <option value="openai">OpenAI — GPT-4o / o-series (Pay-As-You-Go)</option>
+          <option value="anthropic">Anthropic — Claude (Pay-As-You-Go)</option>
+        </select>
+      </div>
+
+      <!-- Guided Procurement Instructions + Direct Key Link -->
+      <div id="byokGuideBox" style="background: var(--adf-color-surface-subtle, #f7f6f3); border: 1px solid var(--adf-color-border, #eaeaea); border-radius: 8px; padding: 12px 14px; margin-bottom: 14px; font-size: 12px;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; gap: 8px; flex-wrap: wrap;">
+          <strong id="byokGuideTitle">Built-in Free Local / Simulation</strong>
+          <a id="byokGetKeyLink" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer" class="md-btn md-btn-tonal" style="height: 28px; font-size: 12px; padding: 0 10px; display: none;">
+            Get Key Here ↗
+          </a>
+        </div>
+        <ol id="byokGuideSteps" style="margin: 0 0 0 18px; line-height: 1.6; color: var(--md-sys-color-on-surface-variant);">
+          <li>No account or API key required — works immediately out of the box.</li>
+          <li>Uses deterministic local rules and optional local Ollama models at $0.00 cost.</li>
+        </ol>
+      </div>
+
+      <div class="md-input-group" style="margin-bottom: 12px;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
+          <label class="md-label" for="byokRawInput" style="margin-bottom: 0;">2. Paste API Key or <code>.env</code> Line (Auto-Detected)</label>
+          <span id="byokDetectedBadge" class="md-chip" style="font-size: 11px;">Free Local Active</span>
+        </div>
+        <input type="password" id="byokRawInput" class="md-input" placeholder="Paste key (AIza..., gsk_..., sk-...) or GEMINI_API_KEY=..." autocomplete="off">
+      </div>
+
+      <label style="display: flex; align-items: center; gap: 8px; font-size: 12px; margin-bottom: 14px; cursor: pointer; color: var(--md-sys-color-on-surface-variant);">
+        <input type="checkbox" id="byokLiveCheck">
+        <span>Test live connection to provider (optional, sends zero tokens)</span>
+      </label>
+
+      <div class="md-modal-actions" style="justify-content: space-between; flex-wrap: wrap; gap: 8px;">
+        <button id="btnClearByok" class="md-btn md-btn-outlined" type="button">Use Free Local ($0)</button>
+        <div style="display: flex; gap: 8px;">
+          <button id="btnCloseByok" class="md-btn md-btn-text" type="button">Close</button>
+          <button id="btnSaveByok" class="md-btn md-btn-filled" type="button">✅ Connect &amp; Absorb Key</button>
+        </div>
       </div>
     </div>
   </div>

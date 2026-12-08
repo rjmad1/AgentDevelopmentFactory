@@ -35,7 +35,7 @@ npm run ui
 Then visit your local browser at:
 👉 **[http://127.0.0.1:3000](http://127.0.0.1:3000)**
 
-### Accessing via Remote Zero-Trust Tunnel
+### Accessing via Remote Tunnel (Open Ecosystem Access)
 When exposed remotely via Cloudflare Quick Tunnel:
 ```bash
 # Windows PowerShell
@@ -44,8 +44,11 @@ pwsh ./scripts/deploy-remote.ps1
 # Linux / macOS Bash
 bash ./scripts/deploy-remote.sh
 ```
-Supply your access token in the query string or authorization header:
-`https://<your-tunnel-subdomain>.trycloudflare.com/?token=<your-access-token>`
+Visit the printed public HTTPS URL directly—**no login or access token is required** to create agents:
+`https://<your-tunnel-subdomain>.trycloudflare.com`
+
+### Connecting an Optional AI Key (BYOK)
+By default, the platform uses **Built-in Free Local / Simulation** (`$0.00`). Users can optionally click **🔑 AI Brain: Free Local** in the header to connect their own API key from **Google Gemini** (`aistudio.google.com/apikey`), **Groq** (`console.groq.com/keys`), **OpenRouter** (`openrouter.ai/keys`), **OpenAI**, or **Anthropic**. Keys (or `.env` snippets) are auto-detected via `POST /api/byok/verify`, masked, and stored strictly in the user's browser `localStorage` without server-side persistence.
 
 ---
 
@@ -172,7 +175,7 @@ In **View 5 (Live Console)**, operators monitor and govern running agents:
 
 | Symptom | Probable Cause | Recommended Operator Action |
 | :--- | :--- | :--- |
-| **HTTP 401 Unauthorized** | Remote access token missing or mismatched | Include `?token=<ADF_ACCESS_TOKEN>` in your browser URL or set `Authorization: Bearer <token>` in API requests. |
+| **BYOK Key Invalid (400)** | Pasted key shorter than 16 chars or malformed | Paste the raw API key or `KEY=value` `.env` line from the provider portal linked in the **🔑 AI Brain** modal. |
 | **HTTP 429 Rate Limited** | External client sent > 120 requests/min | Wait 60 seconds for sliding-window cooldown; rate limit exemption applies only to loopback peer connections. |
 | **Gate 8 Failed (HITL)** | T1+ agent requires human approval signoff | Open View 4, click **Review Signoff Required**, enter reviewer credentials, and click **Grant Promotion Signoff**. |
 | **Path Traversal Blocked (403)** | Manifest or target path attempted directory escape | Ensure all file paths resolve strictly within authorized workspace and store roots. Real filesystem symlink containment is enforced. |

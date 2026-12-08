@@ -1,10 +1,9 @@
 ﻿# ==============================================================================
-# Agent Development Factory - One-Click Secure Remote Deployment
-# Deploys ADF Stack + Cloudflare Zero-Trust Quick Tunnel + Token Authentication
+# Agent Development Factory - One-Click Open Remote Deployment
+# Deploys ADF Stack + Cloudflare Quick Tunnel (Open Access, BYOK-Ready)
 # ==============================================================================
 
 param (
-    [string]$Token = "",
     [switch]$Down
 )
 
@@ -24,18 +23,8 @@ if ($Down) {
     exit 0
 }
 
-# 1. Generate or validate cryptographically secure access token
-if (-not $Token) {
-    $bytes = New-Object byte[] 32
-    [System.Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($bytes)
-    $Token = -join ($bytes | ForEach-Object { "{0:x2}" -f $_ })
-    Write-Host "[SECURITY] Generated cryptographically strong remote access token." -ForegroundColor Green
-} else {
-    Write-Host "[SECURITY] Using user-specified remote access token." -ForegroundColor Green
-}
-
-$env:ADF_ACCESS_TOKEN = $Token
-Write-Host "[SECURITY] Token authorization gate strictly active on all API endpoints." -ForegroundColor Green
+# 1. Open Ecosystem Access (No login required; users bring their own optional LLM keys via BYOK)
+Write-Host "[ACCESS] Open ecosystem access enabled (no login token required; optional BYOK per browser)." -ForegroundColor Green
 
 # 2. Check Docker
 try {
@@ -72,13 +61,11 @@ if (-not $tunnelUrl) {
 Write-Host "`n==================================================================" -ForegroundColor Green
 Write-Host "  ✅ ADF SECURE REMOTE ECOSYSTEM IS LIVE & GLOBALLY ACCESSIBLE!  " -ForegroundColor Green
 Write-Host "==================================================================" -ForegroundColor Green
-Write-Host "  🌐 Public HTTPS Domain:      $tunnelUrl" -ForegroundColor Cyan
-Write-Host "  🔑 Authenticated URL:        $tunnelUrl/?token=$Token" -ForegroundColor Yellow
-Write-Host "  🛡️ Security Access Token:    $Token" -ForegroundColor White
+Write-Host "  🌐 Public HTTPS URL:         $tunnelUrl" -ForegroundColor Cyan
+Write-Host "  🔑 AI Mode:                  Open Access + Optional BYOK (Browser-Local)" -ForegroundColor Yellow
 Write-Host "  📊 Prometheus Metrics:       $tunnelUrl/metrics"
 Write-Host "  🩺 SRE Liveness Probe:       $tunnelUrl/healthz"
 Write-Host "  🩺 SRE Readiness Probe:      $tunnelUrl/readyz"
 Write-Host "  💰 Operational Cost:         $0.00 USD (100% Free Utilities)"
 Write-Host "==================================================================" -ForegroundColor Green
-Write-Host "Security: All mutating API calls require Authorization: Bearer <token>"
 Write-Host "To tear down remote accessibility: .\scripts\deploy-remote.ps1 -Down`n"

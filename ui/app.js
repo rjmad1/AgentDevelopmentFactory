@@ -20,6 +20,13 @@ const state = {
   lastProcessedGoal: '',
   humanApproved: false,
   doctorHealthy: true,
+  byok: {
+    provider: 'local-free',
+    providerName: 'Built-in Free Local / Simulation',
+    envVarName: 'OLLAMA_HOST',
+    maskedKey: '',
+    key: '',
+  },
   stepsCompleted: {
     'view-intake': false,
     'view-patterns': false,
@@ -66,14 +73,6 @@ function detectEnvironment() {
     setConnectionState('checking', 'Waiting for the first backend response');
   } else {
     setConnectionState('simulation', `${state.mode} mode shows built-in sample data, not live results`);
-  }
-}
-
-// Auto-extract URL query token for remote access
-if (typeof window !== 'undefined' && window.location) {
-  const urlParams = new URLSearchParams(window.location.search);
-  if (urlParams.has('token')) {
-    sessionStorage.setItem('adf_token', urlParams.get('token'));
   }
 }
 
@@ -242,10 +241,9 @@ async function callApi(endpoint, method = 'GET', body = null) {
     setBusy(1);
     try {
       const headers = { 'Content-Type': 'application/json' };
-      const token = typeof sessionStorage !== 'undefined' ? sessionStorage.getItem('adf_token') : null;
-      if (token) {
-        headers['Authorization'] = `Bearer ${token}`;
-        headers['X-ADF-Access-Token'] = token;
+      if (state.byok && state.byok.key) {
+        headers['X-ADF-BYOK-Key'] = state.byok.key;
+        headers['X-ADF-BYOK-Provider'] = state.byok.provider;
       }
 
       const response = await fetch(endpoint, {
@@ -253,17 +251,6 @@ async function callApi(endpoint, method = 'GET', body = null) {
         headers,
         body: body ? JSON.stringify(body) : null,
       });
-
-      if (response.status === 401) {
-        setConnectionState('unauthorized', `${endpoint} returned 401 Unauthorized`);
-        const inputToken = window.prompt('Access token required. Paste your ADF access token:');
-        if (inputToken && inputToken.trim()) {
-          sessionStorage.setItem('adf_token', inputToken.trim());
-          return callApi(endpoint, method, body);
-        }
-        reportApiFailure(endpoint, 'Access token required (401)');
-        return null;
-      }
 
       if (!response.ok) {
         // The backend answered, so the connection is fine — only this request failed.
@@ -2268,6 +2255,242 @@ document.addEventListener('DOMContentLoaded', () => {
       btnRefreshAll.textContent = '🔄 Refresh All Diagnostics';
       btnRefreshAll.disabled = false;
       showSnackbar('All live diagnostics and telemetry refreshed.', '🔄');
+    });
+  }
+
+  // 22. Optional BYOK (Bring Your Own Key) Modal & Provider Absorber
+  const BYOK_GUIDE_CATALOG = {
+    'local-free': {
+      name: 'Built-in Free Local / Simulation',
+      envVarName: 'OLLAMA_HOST',
+      url: '',
+      steps: [
+        'No account or API key required — works immediately out of the box.',
+        'Uses deterministic local rules and optional local Ollama models at $0.00 cost.',
+      ],
+    },
+    gemini: {
+      name: 'Google Gemini (AI Studio)',
+      envVarName: 'GEMINI_API_KEY',
+      url: 'https://aistudio.google.com/apikey',
+      steps: [
+        'Open Google AI Studio using the button above and sign in with any Google account.',
+        'Click "Create API key" (free tier requires no credit card for standard limits).',
+        'Copy the key (starts with AIza...) and paste it below.',
+      ],
+    },
+    groq: {
+      name: 'Groq Cloud (Llama / Qwen)',
+      envVarName: 'GROQ_API_KEY',
+      url: 'https://console.groq.com/keys',
+      steps: [
+        'Open Groq Console using the button above and sign up for a free account.',
+        'Click "Create API Key" and copy the generated token (starts with gsk_...).',
+        'Paste the key (or a GROQ_API_KEY=... line) into the box below.',
+      ],
+    },
+    openrouter: {
+      name: 'OpenRouter (100+ Models)',
+      envVarName: 'OPENROUTER_API_KEY',
+      url: 'https://openrouter.ai/keys',
+      steps: [
+        'Open OpenRouter Keys using the button above and sign in.',
+        'Click "Create Key" (supports many :free models with zero spend).',
+        'Paste the key (starts with sk-or-...) into the box below.',
+      ],
+    },
+    openai: {
+      name: 'OpenAI (GPT-4o / o-series)',
+      envVarName: 'OPENAI_API_KEY',
+      url: 'https://platform.openai.com/api-keys',
+      steps: [
+        'Open OpenAI API Keys using the button above and sign in.',
+        'Click "+ Create new secret key", copy it (starts with sk-...), and paste below.',
+      ],
+    },
+    anthropic: {
+      name: 'Anthropic (Claude)',
+      envVarName: 'ANTHROPIC_API_KEY',
+      url: 'https://console.anthropic.com/settings/keys',
+      steps: [
+        'Open Anthropic Console Keys using the button above and sign in.',
+        'Click "Create Key", copy the token (starts with sk-ant-...), and paste below.',
+      ],
+    },
+  };
+
+  function cleanByokInput(raw) {
+    let text = String(raw || '').trim();
+    const eq = text.match(/^(?:export\s+)?[A-Z0-9_]+\s*=\s*(.+)$/i);
+    if (eq) text = eq[1].trim();
+    return text.replace(/^Bearer\s+/i, '').replace(/^['"]|['"]$/g, '').trim().split(/\s+/)[0] || '';
+  }
+
+  function detectProviderFromKey(key, fallback = 'gemini') {
+    if (key.startsWith('AIza')) return 'gemini';
+    if (key.startsWith('gsk_')) return 'groq';
+    if (key.startsWith('sk-ant-')) return 'anthropic';
+    if (key.startsWith('sk-or-')) return 'openrouter';
+    if (key.startsWith('sk-')) return 'openai';
+    return fallback;
+  }
+
+  function renderByokGuide(providerId) {
+    const info = BYOK_GUIDE_CATALOG[providerId] || BYOK_GUIDE_CATALOG['local-free'];
+    const titleEl = document.getElementById('byokGuideTitle');
+    const linkEl = document.getElementById('byokGetKeyLink');
+    const stepsEl = document.getElementById('byokGuideSteps');
+    if (titleEl) titleEl.textContent = info.name;
+    if (linkEl) {
+      if (info.url) {
+        linkEl.href = info.url;
+        linkEl.style.display = 'inline-flex';
+      } else {
+        linkEl.style.display = 'none';
+      }
+    }
+    if (stepsEl) {
+      stepsEl.innerHTML = info.steps.map((s) => `<li>${escapeHtml(s)}</li>`).join('');
+    }
+  }
+
+  function updateByokHeaderBadge() {
+    const btn = document.getElementById('btnOpenByok');
+    const badge = document.getElementById('byokDetectedBadge');
+    if (btn) {
+      if (state.byok.key && state.byok.provider !== 'local-free') {
+        const shortName = (state.byok.providerName || state.byok.provider).split(' ')[0];
+        btn.textContent = `🔑 AI Brain: ${shortName} (${state.byok.maskedKey})`;
+        btn.className = 'md-btn md-btn-filled';
+      } else {
+        btn.textContent = '🔑 AI Brain: Free Local';
+        btn.className = 'md-btn md-btn-tonal';
+      }
+    }
+    if (badge) {
+      if (state.byok.key && state.byok.provider !== 'local-free') {
+        badge.textContent = `Connected: ${state.byok.envVarName}`;
+        badge.className = 'md-chip md-chip-success';
+      } else {
+        badge.textContent = 'Free Local Active';
+        badge.className = 'md-chip';
+      }
+    }
+  }
+
+  // Restore browser-local BYOK config if saved
+  try {
+    const savedByok = localStorage.getItem('adf_byok_config');
+    if (savedByok) {
+      const parsed = JSON.parse(savedByok);
+      if (parsed && parsed.provider) state.byok = parsed;
+    }
+  } catch { /* ignore storage errors */ }
+  updateByokHeaderBadge();
+
+  const byokModal = document.getElementById('byokModal');
+  const btnOpenByok = document.getElementById('btnOpenByok');
+  const btnCloseByok = document.getElementById('btnCloseByok');
+  const btnSaveByok = document.getElementById('btnSaveByok');
+  const btnClearByok = document.getElementById('btnClearByok');
+  const byokSelect = document.getElementById('byokProviderSelect');
+  const byokInput = document.getElementById('byokRawInput');
+
+  if (btnOpenByok && byokModal) {
+    btnOpenByok.addEventListener('click', () => {
+      if (byokSelect) byokSelect.value = state.byok.provider || 'local-free';
+      renderByokGuide(byokSelect ? byokSelect.value : 'local-free');
+      if (byokInput) byokInput.value = state.byok.key || '';
+      byokModal.classList.add('open');
+    });
+  }
+
+  if (btnCloseByok && byokModal) {
+    btnCloseByok.addEventListener('click', () => byokModal.classList.remove('open'));
+  }
+
+  if (byokSelect) {
+    byokSelect.addEventListener('change', () => renderByokGuide(byokSelect.value));
+  }
+
+  if (byokInput) {
+    byokInput.addEventListener('input', () => {
+      const cleaned = cleanByokInput(byokInput.value);
+      if (cleaned.length >= 4 && byokSelect) {
+        const detected = detectProviderFromKey(cleaned, byokSelect.value === 'local-free' ? 'gemini' : byokSelect.value);
+        if (detected !== byokSelect.value) {
+          byokSelect.value = detected;
+          renderByokGuide(detected);
+        }
+      }
+    });
+  }
+
+  if (btnClearByok && byokModal) {
+    btnClearByok.addEventListener('click', () => {
+      state.byok = {
+        provider: 'local-free',
+        providerName: 'Built-in Free Local / Simulation',
+        envVarName: 'OLLAMA_HOST',
+        maskedKey: '',
+        key: '',
+      };
+      try { localStorage.removeItem('adf_byok_config'); } catch { /* ignore */ }
+      if (byokSelect) byokSelect.value = 'local-free';
+      if (byokInput) byokInput.value = '';
+      renderByokGuide('local-free');
+      updateByokHeaderBadge();
+      byokModal.classList.remove('open');
+      showSnackbar('Switched to Built-in Free Local ($0.00) mode.', '💚');
+    });
+  }
+
+  if (btnSaveByok && byokModal) {
+    btnSaveByok.addEventListener('click', async () => {
+      const selected = byokSelect ? byokSelect.value : 'local-free';
+      const rawVal = byokInput ? byokInput.value : '';
+      const cleaned = cleanByokInput(rawVal);
+
+      if (selected === 'local-free' && !cleaned) {
+        if (btnClearByok) btnClearByok.click();
+        return;
+      }
+
+      if (!cleaned || cleaned.length < 16) {
+        showSnackbar('Please paste a valid API key (minimum 16 characters) or choose Free Local.', '⚠️');
+        return;
+      }
+
+      const liveCheck = Boolean(document.getElementById('byokLiveCheck')?.checked);
+      const detected = detectProviderFromKey(cleaned, selected);
+      const info = BYOK_GUIDE_CATALOG[detected] || BYOK_GUIDE_CATALOG.gemini;
+      const masked = `${cleaned.slice(0, 6)}...${cleaned.slice(-4)}`;
+
+      let verifiedMsg = `Absorbed ${info.name} (${masked}) into browser session.`;
+      if (state.mode === 'REST') {
+        btnSaveByok.disabled = true;
+        btnSaveByok.textContent = '⏳ Verifying...';
+        const res = await callApi('/api/byok/verify', 'POST', { rawInput: cleaned, provider: detected, liveCheck });
+        btnSaveByok.disabled = false;
+        btnSaveByok.textContent = '✅ Connect & Absorb Key';
+        if (res && res.valid) {
+          verifiedMsg = res.liveVerified
+            ? `Live verified ${res.providerName} (${res.maskedKey})!`
+            : res.message;
+        }
+      }
+
+      state.byok = {
+        provider: detected,
+        providerName: info.name,
+        envVarName: info.envVarName,
+        maskedKey: masked,
+        key: cleaned,
+      };
+      try { localStorage.setItem('adf_byok_config', JSON.stringify(state.byok)); } catch { /* ignore */ }
+      updateByokHeaderBadge();
+      byokModal.classList.remove('open');
+      showSnackbar(verifiedMsg, '🔑');
     });
   }
 

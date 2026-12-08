@@ -112,16 +112,13 @@ Rather than opening insecure firewall ports or configuring dynamic DNS, the fact
 * **Full TLS Termination:** Cloudflare manages edge certificates and automatically serves your application over `https://<tunnel-id>.trycloudflare.com`.
 * **Zero Operational Cost:** 100% free utility with no domain registration, credit card, or subscription required.
 
-### 7.2 Defense-in-Depth Remote Security Gate
-1. **Cryptographic Token Authorization:** Every non-public API endpoint strictly verifies the `ADF_ACCESS_TOKEN` using constant-time comparison (`crypto.timingSafeEqual`) to prevent timing attacks.
-   - Supported via `Authorization: Bearer <token>`
-   - Supported via header `X-ADF-Access-Token: <token>`
-   - Supported via URL parameter `?token=<token>`
-2. **Anti-DDoS Rate Limiting:** An in-memory sliding-window governor enforces a strict limit of 120 requests/minute per client IP to safeguard free resources from abusive traffic.
-3. **Enterprise Security Headers:** All responses include `X-Content-Type-Options: nosniff`, `X-Frame-Options: SAMEORIGIN`, and strict origin referrer policies.
-4. **SRE Probe Isolation:** Public health and metrics endpoints (`/healthz`, `/readyz`, `/metrics`) remain accessible to Prometheus scrapers while mutating actions remain guarded.
+### 7.2 Open Ecosystem Access & Browser-Local BYOK Security
+1. **Open Ecosystem Access (Zero Login Friction):** Anyone with the public URL can immediately access the UI and create/verify agents without tokens or accounts.
+2. **Browser-Local BYOK (Bring Your Own Key):** Users can optionally plug in their own LLM keys (Gemini, Groq, OpenRouter, OpenAI, Anthropic) via the **🔑 AI Brain** modal (`POST /api/byok/verify`). Keys are stored strictly in each user's browser `localStorage`—never persisted on the shared server or echoed in logs.
+3. **Anti-DDoS Rate Limiting:** An in-memory sliding-window governor enforces a strict limit of 120 requests/minute per non-loopback peer IP to safeguard free resources from abusive traffic.
+4. **Enterprise Security Headers & Path Containment:** All responses include `X-Content-Type-Options: nosniff` and `X-Frame-Options: SAMEORIGIN`, and file APIs enforce `assertRealFsContainment()`.
 
-### 7.3 One-Click Secure Remote Launch
+### 7.3 One-Click Open Remote Launch
 * **Windows (PowerShell):**
   ```powershell
   .\scripts\deploy-remote.ps1
@@ -132,14 +129,12 @@ Rather than opening insecure firewall ports or configuring dynamic DNS, the fact
   ```
 
 The deployment script automatically:
-1. Generates a cryptographically strong 32-byte session token (if not already set via `ADF_ACCESS_TOKEN`).
-2. Boots the container cluster with the `adf-tunnel` profile active.
-3. Discovers the live public Cloudflare HTTPS URL from the tunnel handshake.
-4. Prints the pre-authenticated remote URL:
+1. Boots the container cluster with the `adf-tunnel` profile active.
+2. Discovers the live public Cloudflare HTTPS URL from the tunnel handshake.
+3. Prints the open-access remote URL:
    ```
-   🌐 Public HTTPS Domain:   https://xxxxxxxx-xxxx.trycloudflare.com
-   🔑 Authenticated Web UI:  https://xxxxxxxx-xxxx.trycloudflare.com/?token=<token>
-   🛡️ Security Access Token: <token>
+   🌐 Public HTTPS URL:   https://xxxxxxxx-xxxx.trycloudflare.com
+   🔑 AI Mode:            Open Access + Optional BYOK (Browser-Local)
    ```
 
 ### 7.4 Tearing Down Remote Accessibility

@@ -1102,9 +1102,9 @@ export function executeFullSuite(runLabel) {
 
     const ps1Content = fs.readFileSync(remotePs1, 'utf-8');
     assert(ps1Content.includes('trycloudflare.com'), 'deploy-remote.ps1 must wire Cloudflare Tunnel');
-    assert(ps1Content.includes('ADF_ACCESS_TOKEN'), 'deploy-remote.ps1 must enforce token security');
+    assert(ps1Content.includes('BYOK'), 'deploy-remote.ps1 must document open BYOK access');
 
-    // 2. Validate Remote Authentication & Security Gate on Ephemeral Server
+    // 2. Validate Open Ecosystem Access & Security Hardening on Ephemeral Server
     const testScript = `
       import { startServer } from './src/server.js';
       import http from 'node:http';
@@ -1130,64 +1130,46 @@ export function executeFullSuite(runLabel) {
       }
 
       async function run() {
-        const expectedToken = 'sec-test-token-778899aabbcc';
-        const s = await startServer(0, ${JSON.stringify(testStoreDir)}, '127.0.0.1', { accessToken: expectedToken });
+        const s = await startServer(0, ${JSON.stringify(testStoreDir)}, '127.0.0.1');
         try {
           // A. Public healthz probe must succeed without token
           const probe = await fetchUrl(s.url + '/healthz');
           if (probe.status !== 200) throw new Error('Public healthz probe failed: ' + probe.status);
 
-          // B. Auth status endpoint must report authRequired: true
+          // B. Auth status endpoint must report openAccess: true and authRequired: false
           const authStatus = await fetchUrl(s.url + '/api/auth/status');
           if (authStatus.status !== 200) throw new Error('Auth status failed: ' + authStatus.status);
           const authJson = JSON.parse(authStatus.body);
-          if (authJson.authRequired !== true) throw new Error('Expected authRequired: true');
+          if (authJson.authRequired !== false || authJson.openAccess !== true) {
+            throw new Error('Expected openAccess: true and authRequired: false');
+          }
 
-          // C. Protected API call without token must be rejected with 401
-          const unauth = await fetchUrl(s.url + '/api/health');
-          if (unauth.status !== 401) throw new Error('Expected 401 on unauthenticated call, got: ' + unauth.status);
-          const unauthJson = JSON.parse(unauth.body);
-          if (unauthJson.status !== 'UNAUTHORIZED') throw new Error('Expected UNAUTHORIZED payload');
+          // C. API calls succeed without any token on loopback
+          const healthRes = await fetchUrl(s.url + '/api/health');
+          if (healthRes.status !== 200) throw new Error('Expected 200 on open /api/health, got: ' + healthRes.status);
 
-          // D. Protected API call with invalid token must be rejected with 401
-          const badToken = await fetchUrl(s.url + '/api/health', 'GET', { 'Authorization': 'Bearer wrong-token' });
-          if (badToken.status !== 401) throw new Error('Expected 401 on invalid token, got: ' + badToken.status);
-
-          // E. Protected API call with valid Bearer token must succeed (200 OK)
-          const validBearer = await fetchUrl(s.url + '/api/health', 'GET', { 'Authorization': 'Bearer ' + expectedToken });
-          if (validBearer.status !== 200) throw new Error('Expected 200 with Bearer token, got: ' + validBearer.status);
-
-          // F. Protected API call with X-ADF-Access-Token header must succeed (200 OK)
-          const validCustom = await fetchUrl(s.url + '/api/health', 'GET', { 'x-adf-access-token': expectedToken });
-          if (validCustom.status !== 200) throw new Error('Expected 200 with X-ADF-Access-Token, got: ' + validCustom.status);
-
-          // G. Protected API call with URL query parameter ?token= must succeed (200 OK)
-          const validQuery = await fetchUrl(s.url + '/api/health?token=' + expectedToken);
-          if (validQuery.status !== 200) throw new Error('Expected 200 with URL ?token=, got: ' + validQuery.status);
-
-          // H. Security Headers verification
-          if (validBearer.headers['x-content-type-options'] !== 'nosniff') {
+          // D. Security Headers verification
+          if (healthRes.headers['x-content-type-options'] !== 'nosniff') {
             throw new Error('Missing X-Content-Type-Options: nosniff header');
           }
-          if (validBearer.headers['x-frame-options'] !== 'SAMEORIGIN') {
+          if (healthRes.headers['x-frame-options'] !== 'SAMEORIGIN') {
             throw new Error('Missing X-Frame-Options: SAMEORIGIN header');
           }
 
-          // I. Path Traversal Guard (FINDING-SEC-03)
+          // E. Path Traversal Guard (FINDING-SEC-03) remains strictly enforced
           const traversalAttempt = await fetchUrl(s.url + '/api/guardrails', 'POST', {
-            'Authorization': 'Bearer ' + expectedToken,
             'Content-Type': 'application/json',
           }, JSON.stringify({ manifestPath: '../../../../package.json' }));
           if (traversalAttempt.status !== 403 && traversalAttempt.status !== 400) {
             throw new Error('Expected 403/400 on path traversal payload, got: ' + traversalAttempt.status);
           }
 
-          // J. Auto-Generated Ephemeral Token & Fail-Closed on Non-Loopback (FINDING-SEC-01)
+          // F. Non-loopback host (0.0.0.0) also allows open access without token prompt
           const sRemote = await startServer(0, ${JSON.stringify(testStoreDir)}, '0.0.0.0');
           try {
             const remoteProbe = await fetchUrl(sRemote.url + '/api/health');
-            if (remoteProbe.status !== 401) {
-              throw new Error('Expected 401 on non-loopback host when unauthenticated, got: ' + remoteProbe.status);
+            if (remoteProbe.status !== 200) {
+              throw new Error('Expected 200 on open non-loopback host, got: ' + remoteProbe.status);
             }
           } finally {
             await sRemote.close();
@@ -1210,10 +1192,10 @@ export function executeFullSuite(runLabel) {
     });
 
     if (res.status !== 0) {
-      throw new Error(`Remote security gate validation failed: ${res.stderr || res.stdout}`);
+      throw new Error(`Open access & security gate validation failed: ${res.stderr || res.stdout}`);
     }
     const result = JSON.parse(res.stdout);
-    assert(result.success === true, 'Remote token security gate verified');
+    assert(result.success === true, 'Open ecosystem access & security hardening verified');
   });
 
   recordTest('33. (API Contract & Error Boundaries) Full REST Endpoint Matrix, Malformed JSON & Static Traversal', () => {
@@ -1313,6 +1295,27 @@ export function executeFullSuite(runLabel) {
 
           const evts = await req(s.url + '/api/events', 'GET');
           if (evts.status !== 200 || !Array.isArray(evts.body.events)) throw new Error('Invalid /api/events');
+
+          // BYOK endpoints: catalog + .env key absorption (must mask and never echo raw secret)
+          const byokList = await req(s.url + '/api/byok/providers', 'GET');
+          if (byokList.status !== 200 || !Array.isArray(byokList.body.providers) || byokList.body.providers.length < 5) {
+            throw new Error('Invalid /api/byok/providers');
+          }
+          const fakeGeminiKey = 'AIzaSyTestDummyKey1234567890abcd';
+          const byokVerify = await req(s.url + '/api/byok/verify', 'POST', JSON.stringify({
+            rawInput: 'GEMINI_API_KEY="' + fakeGeminiKey + '"',
+            liveCheck: false,
+          }));
+          if (
+            byokVerify.status !== 200 ||
+            byokVerify.body.provider !== 'gemini' ||
+            byokVerify.body.envVarName !== 'GEMINI_API_KEY' ||
+            JSON.stringify(byokVerify.body).includes(fakeGeminiKey)
+          ) {
+            throw new Error('Invalid /api/byok/verify or raw secret echoed');
+          }
+          const byokBad = await req(s.url + '/api/byok/verify', 'POST', JSON.stringify({ rawInput: 'short' }));
+          if (byokBad.status !== 400) throw new Error('Expected 400 on short BYOK key');
 
           // 2. Negative / Error Boundaries
           const badJson = await req(s.url + '/api/triage', 'POST', '{not-valid-json');

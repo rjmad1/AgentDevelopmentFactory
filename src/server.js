@@ -24,6 +24,7 @@ import { defaultTracer } from './telemetry.js';
 import { defaultScalingPool } from './scaling.js';
 import { SelfHealingEngine } from './self_healing.js';
 import { defaultSyncManager } from './sync.js';
+import { BYOK_PROVIDERS, absorbApiKey, probeByokProviderLive } from './byok.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -122,47 +123,8 @@ function isRateLimited(clientIp, socketRemoteAddress = '') {
   return clientRecord.count > RATE_LIMIT_MAX_REQUESTS;
 }
 
-function extractClientToken(req, parsedUrl) {
-  const authHeader = req.headers.authorization;
-  if (authHeader && authHeader.startsWith('Bearer ')) {
-    return authHeader.slice(7).trim();
-  }
-  const customHeader = req.headers['x-adf-access-token'];
-  if (customHeader) {
-    return String(customHeader).trim();
-  }
-  const queryToken = parsedUrl.searchParams.get('token');
-  if (queryToken) {
-    return String(queryToken).trim();
-  }
-  return null;
-}
-
-function isTokenValid(suppliedToken, expectedToken) {
-  if (!suppliedToken || !expectedToken) return false;
-  try {
-    const a = Buffer.from(suppliedToken);
-    const b = Buffer.from(expectedToken);
-    if (a.length !== b.length) return false;
-    return crypto.timingSafeEqual(a, b);
-  } catch {
-    return false;
-  }
-}
-
 export function createAppHandler(customStoreDir = null, options = {}) {
   const storeDir = customStoreDir || path.join(projectRoot, 'store');
-  let configuredToken = options.accessToken !== undefined ? options.accessToken : (process.env.ADF_ACCESS_TOKEN || null);
-
-  // SEC-01 Fix: Fail-closed on non-loopback exposure.
-  // If binding to non-loopback (e.g. 0.0.0.0 or public IP) and no token is configured,
-  // automatically generate a cryptographically strong 32-byte token to prevent unauthenticated remote exposure.
-  const host = options.host || '127.0.0.1';
-  const isNonLoopback = host !== '127.0.0.1' && host !== 'localhost';
-  if (!configuredToken && (isNonLoopback || options.enforceAuth || process.env.ADF_ENFORCE_AUTH === 'true')) {
-    configuredToken = crypto.randomBytes(32).toString('hex');
-    process.stderr.write(`[AUTH SECURITY] Auto-generated 32-byte ephemeral access token for host ${host}: ${configuredToken}\n`);
-  }
 
   return async function requestHandler(req, res) {
     serverRequestCounter++;
@@ -178,7 +140,7 @@ export function createAppHandler(customStoreDir = null, options = {}) {
       res.writeHead(204, {
         'Access-Control-Allow-Origin': '*',
         'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-        'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-ADF-HITL-Approval, X-ADF-Access-Token',
+        'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-ADF-HITL-Approval, X-ADF-BYOK-Key, X-ADF-BYOK-Provider',
         'X-Content-Type-Options': 'nosniff',
         'X-Frame-Options': 'SAMEORIGIN',
       });
@@ -196,41 +158,61 @@ export function createAppHandler(customStoreDir = null, options = {}) {
       return;
     }
 
-    // ==========================================
-    // REMOTE AUTHENTICATION SECURITY GATE
-    // ==========================================
-    // Public unauthenticated routes: SRE probes, auth status, and static UI assets
-    const isPublicProbe = (
-      pathname === '/healthz' || pathname === '/api/healthz' ||
-      pathname === '/readyz' || pathname === '/api/readyz' ||
-      pathname === '/metrics' || pathname === '/api/metrics' ||
-      pathname === '/api/auth/status'
-    );
-    const isStaticAsset = (
-      pathname === '/' || pathname.endsWith('.html') ||
-      pathname.endsWith('.css') || pathname.endsWith('.js') ||
-      pathname.endsWith('.ico') || pathname.endsWith('.png') ||
-      pathname.endsWith('.svg')
-    );
-
-    if (configuredToken && !isPublicProbe && !isStaticAsset) {
-      const clientToken = extractClientToken(req, parsedUrl);
-      if (!isTokenValid(clientToken, configuredToken)) {
-        sendJson(res, 401, {
-          status: 'UNAUTHORIZED',
-          error: 'Authentication required. Supply a valid token via Authorization header or ?token= parameter.',
-        });
-        return;
-      }
-    }
-
-    // GET /api/auth/status
+    // GET /api/auth/status (Open Ecosystem Access — no login required)
     if (pathname === '/api/auth/status' && method === 'GET') {
       sendJson(res, 200, {
-        authRequired: !!configuredToken,
+        authRequired: false,
+        openAccess: true,
         service: 'adf-control-plane',
         timestamp: new Date().toISOString(),
       });
+      return;
+    }
+
+    // GET /api/byok/providers (Guided BYOK provider catalog & procurement links)
+    if (pathname === '/api/byok/providers' && method === 'GET') {
+      sendJson(res, 200, {
+        providers: BYOK_PROVIDERS.map(({ modelsEndpoint, ...pub }) => pub),
+        browserLocalStorageOnly: true,
+      });
+      return;
+    }
+
+    // POST /api/byok/verify (Absorbs raw key or .env snippet, masks secret, optionally probes /models)
+    if (pathname === '/api/byok/verify' && method === 'POST') {
+      try {
+        const body = await readJsonBody(req);
+        const rawInput = body.rawInput || req.headers['x-adf-byok-key'] || '';
+        const preferredProvider = body.provider || req.headers['x-adf-byok-provider'] || 'gemini';
+        const absorbed = absorbApiKey(rawInput, preferredProvider);
+
+        if (!absorbed.valid) {
+          sendJson(res, 400, {
+            valid: false,
+            provider: absorbed.provider,
+            message: absorbed.message,
+          });
+          return;
+        }
+
+        let liveResult = { liveVerified: false, liveStatus: 'FORMAT_VALIDATED' };
+        if (body.liveCheck && absorbed.cleanKey) {
+          liveResult = await probeByokProviderLive(absorbed);
+        }
+
+        sendJson(res, 200, {
+          valid: true,
+          provider: absorbed.provider,
+          providerName: absorbed.providerName,
+          envVarName: absorbed.envVarName,
+          maskedKey: absorbed.maskedKey,
+          message: absorbed.message,
+          liveVerified: liveResult.liveVerified,
+          liveStatus: liveResult.liveStatus,
+        });
+      } catch (err) {
+        sendJson(res, 400, { valid: false, error: err.message });
+      }
       return;
     }
 
