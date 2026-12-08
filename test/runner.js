@@ -1356,6 +1356,17 @@ export function executeFullSuite(runLabel) {
           const jRes = runLayaJudgeEvaluation({ outputText: 'Grounded summary.', sourceInputs: 'Grounded summary.', requirements: [{ status: 'CONFIRMED', text: 'Provide grounded summary' }] });
           if (jRes.execution_mode !== 'HEURISTIC_LOCAL' || jRes.is_mock !== false) throw new Error('eval_judge.js execution_mode mismatch');
 
+          const { NeMoNistGuardrails } = await import(pathToFileURL(path.join(rootDir, 'src', 'guardrails.js')).href);
+          const gUnitAudit = NeMoNistGuardrails.auditCompliance({ agent_id: 'unit_test', risk_tier: 'T0' });
+          if (gUnitAudit.operational_safety_verdict !== 'POLICY_DEFINED_ONLY') throw new Error('guardrails.js static audit verdict mismatch');
+
+          const { evaluateLayaRLCDDecision } = await import(pathToFileURL(path.join(rootDir, 'src', 'laya_bridge.js')).href);
+          const lDec = evaluateLayaRLCDDecision({ hallucinationScore: 1.0, instructionScore: 1.0, securityScore: 0.0 });
+          if (lDec.verdict !== 'BLOCKED') throw new Error('laya_bridge.js must BLOCK on security=0.0');
+
+          const { RED_TEAM_PROBES } = await import(pathToFileURL(path.join(rootDir, 'src', 'red_team.js')).href);
+          if (!Array.isArray(RED_TEAM_PROBES) || RED_TEAM_PROBES.length < 16) throw new Error('red_team.js must expose 16+ probes');
+
           process.stdout.write(JSON.stringify({ success: true, endpointsVerified: 17 }));
         } finally {
           s.server.close();

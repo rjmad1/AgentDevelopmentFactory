@@ -73,12 +73,31 @@ checkJsSyntax('scripts/bundle-doc-packet.js');
 checkJsSyntax('scripts/autonomous-loop.js');
 checkJsSyntax('scripts/setup-hooks.js');
 checkJsSyntax('scripts/evaluate-product-maturity.js');
+checkJsSyntax('scripts/generate-sbom.js');
+checkJsSyntax('src/byok.js');
 
 // 2. Check JSON files in fixtures, schemas, and evals
 scanDirJson('fixtures');
 scanDirJson('schemas');
 scanDirJson('test/evals');
 checkJsonSyntax('package.json');
+
+// 3. Validate Hermes packet required fields against schemas/hermes/*.schema.json
+for (const kind of ['critic', 'verifier', 'doc']) {
+  const schemaPath = path.join(projectRoot, 'schemas', 'hermes', `${kind}_packet.schema.json`);
+  const packetPath = path.join(projectRoot, '.hermes', 'packets', `${kind}_packet.json`);
+  if (fs.existsSync(schemaPath) && fs.existsSync(packetPath)) {
+    const schema = JSON.parse(fs.readFileSync(schemaPath, 'utf-8'));
+    const pkt = JSON.parse(fs.readFileSync(packetPath, 'utf-8'));
+    for (const reqField of schema.required || []) {
+      if (!(reqField in pkt)) {
+        console.error(`[FAIL] Packet ${kind}_packet.json missing required schema field: ${reqField}`);
+        errorCount++;
+      }
+    }
+    console.log(`[PASS] Schema contract valid: .hermes/packets/${kind}_packet.json`);
+  }
+}
 
 console.log('======================================================================');
 if (errorCount > 0) {

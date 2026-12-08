@@ -7,6 +7,7 @@
   "scripts": {
     "test": "node test/runner.js",
     "lint": "node scripts/lint-contracts.js",
+    "sbom": "node scripts/generate-sbom.js",
     "docs:gen": "node scripts/generate-api-docs.js",
     "eval": "node test/evals/runner.js",
     "packet:critic": "node scripts/bundle-critic-packet.js",

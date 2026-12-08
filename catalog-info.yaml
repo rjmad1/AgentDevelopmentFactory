@@ -1,0 +1,18 @@
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: agent-development-factory
+  description: Dual-stack (Node.js ESM + Python) AI Agent Engineering, Evaluation, Governance & Packaging Platform
+  annotations:
+    github.com/project-slug: rjmad1/AgentDevelopmentFactory
+  tags:
+    - ai-agents
+    - evals
+    - guardrails
+    - python
+    - nodejs
+spec:
+  type: service
+  lifecycle: production
+  owner: group:default/platform-engineering
+  system: agent-development-factory

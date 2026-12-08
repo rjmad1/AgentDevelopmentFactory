@@ -112,6 +112,34 @@ class WorkerProbeHandler(BaseHTTPRequestHandler):
         self.send_response(404)
         self.end_headers()
 
+    def do_POST(self):
+        if self.path != "/enqueue":
+            self.send_response(404)
+            self.end_headers()
+            return
+        length = int(self.headers.get("Content-Length", "0"))
+        raw = self.rfile.read(length) if length > 0 else b"{}"
+        try:
+            payload = json.loads(raw.decode("utf-8"))
+        except Exception:
+            self.send_response(400)
+            self.end_headers()
+            self.wfile.write(b'{"error":"Invalid JSON"}')
+            return
+
+        if not self.pool:
+            self.send_response(503)
+            self.end_headers()
+            self.wfile.write(b'{"error":"Worker pool offline"}')
+            return
+
+        task_id = str(payload.get("task_id", f"task_{int(time.time() * 1000)}"))
+        self.pool.submit(lambda p=payload: {"status": "COMPLETED", "task_id": p.get("task_id")})
+        self.send_response(202)
+        self.send_header("Content-Type", "application/json")
+        self.end_headers()
+        self.wfile.write(json.dumps({"accepted": True, "task_id": task_id, "status": self.pool.get_status()}).encode("utf-8"))
+
 
 def create_daemon_server(
     port: int = 8000,

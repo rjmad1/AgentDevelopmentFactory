@@ -36,6 +36,8 @@ class ApprovalGate:
         env_key = os.environ.get("ADF_HMAC_MASTER_KEY") or os.environ.get("ADF_HMAC_SECRET")
         if env_key:
             return env_key.encode("utf-8")
+        if os.environ.get("ADF_ENV", "").lower() == "production":
+            raise RuntimeError("ADF_HMAC_MASTER_KEY must be set when ADF_ENV=production")
         if cls._ephemeral_key is None:
             cls._ephemeral_key = secrets.token_bytes(32)
         return cls._ephemeral_key

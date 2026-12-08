@@ -384,6 +384,13 @@ export class StructuredLogger {
   }
 }
 
-// Global default telemetry instances
-export const defaultTracer = new Tracer({ serviceName: 'adf-authoring-engine' });
-export const defaultLogger = new StructuredLogger({ serviceName: 'adf-authoring-engine', writeStdout: false });
+// Global default telemetry instances (persistent JSONL sinks)
+export const defaultTracer = new Tracer({
+  serviceName: 'adf-authoring-engine',
+  traceFile: path.join(process.cwd(), 'store', 'traces.jsonl'),
+});
+export const defaultLogger = new StructuredLogger({
+  serviceName: 'adf-authoring-engine',
+  logFile: path.join(process.cwd(), 'store', 'structured_logs.jsonl'),
+  writeStdout: false,
+});

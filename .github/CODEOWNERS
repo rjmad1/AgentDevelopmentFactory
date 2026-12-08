@@ -1,0 +1,14 @@
+# Default repository ownership
+* @rjmad1
+
+# Security & Guardrails
+/agent_factory/security/ @rjmad1
+/agent_factory/guardrails/ @rjmad1
+/src/guardrails.js @rjmad1
+/src/red_team.js @rjmad1
+/SECURITY.md @rjmad1
+
+# CI/CD & Deployment
+/.github/ @rjmad1
+/deploy/ @rjmad1
+/Dockerfile @rjmad1
