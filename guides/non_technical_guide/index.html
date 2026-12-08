@@ -2142,14 +2142,14 @@
 </span></code></pre></div>
 <h3 id="fast-track-option-a-connect-your-own-ai-key-optional-byok-30-seconds">Fast-Track Option A: Connect Your Own AI Key (Optional BYOK — 30 Seconds)<a class="headerlink" href="#fast-track-option-a-connect-your-own-ai-key-optional-byok-30-seconds" title="Permanent link">&para;</a></h3>
 <p>You <strong>do not need an account or login</strong> to open Agent Development Factory and build agents. By default, everything runs in <strong>Built-in Free Local</strong> mode at <strong>$0.00</strong>.</p>
-<p>If you want to power your agents with an external AI brain (including <strong>100% free-tier</strong> cloud models), click <strong>🔑 AI Brain: Free Local</strong> in the top bar:</p>
+<p>If you want to power your agents with an external AI brain (including <strong>100% free-tier</strong> cloud models), use the <strong>🔑 Optional: Connect a Free AI Key (BYOK)</strong> card right at the top of Step 1 or click <strong>🔑 AI Brain: Free Local</strong> in the top bar:</p>
 <table>
 <thead>
 <tr>
 <th style="text-align: left;">AI Provider</th>
 <th style="text-align: left;">Cost</th>
 <th style="text-align: left;">Where to Get Your Key (1-Click Link)</th>
-<th style="text-align: left;">How to Connect</th>
+<th style="text-align: left;">How to Connect &amp; Test</th>
 </tr>
 </thead>
 <tbody>
@@ -2157,36 +2157,51 @@
 <td style="text-align: left;"><strong>Google Gemini (AI Studio)</strong></td>
 <td style="text-align: left;">Free Tier Available</td>
 <td style="text-align: left;"><a href="https://aistudio.google.com/apikey">aistudio.google.com/apikey</a></td>
-<td style="text-align: left;">Sign in with Google → Click <strong>Create API key</strong> → Paste below</td>
+<td style="text-align: left;">Sign in with Google → <strong>Create API key</strong> → Paste &amp; click <strong>🧪 Test Key Live</strong></td>
 </tr>
 <tr>
 <td style="text-align: left;"><strong>Groq Cloud (Llama / Qwen)</strong></td>
 <td style="text-align: left;">Free Tier • Ultra-Fast</td>
 <td style="text-align: left;"><a href="https://console.groq.com/keys">console.groq.com/keys</a></td>
-<td style="text-align: left;">Sign up free → Click <strong>Create API Key</strong> → Paste below</td>
+<td style="text-align: left;">Sign up free → <strong>Create API Key</strong> → Paste &amp; click <strong>🧪 Test Key Live</strong></td>
 </tr>
 <tr>
 <td style="text-align: left;"><strong>OpenRouter (100+ Models)</strong></td>
-<td style="text-align: left;">Free Models Included</td>
+<td style="text-align: left;"><code>:free</code> Models Included</td>
 <td style="text-align: left;"><a href="https://openrouter.ai/keys">openrouter.ai/keys</a></td>
-<td style="text-align: left;">Sign in → Click <strong>Create Key</strong> → Paste below</td>
+<td style="text-align: left;">Sign in → <strong>Create Key</strong> → Paste &amp; click <strong>🧪 Test Key Live</strong></td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>Mistral AI (La Plateforme)</strong></td>
+<td style="text-align: left;">Free Experiment Tier</td>
+<td style="text-align: left;"><a href="https://console.mistral.ai/api-keys">console.mistral.ai/api-keys</a></td>
+<td style="text-align: left;">Sign in → Experiment tier → <strong>Create new key</strong> → Paste &amp; Test</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>Hugging Face (Inference)</strong></td>
+<td style="text-align: left;">Free Token</td>
+<td style="text-align: left;"><a href="https://huggingface.co/settings/tokens">huggingface.co/settings/tokens</a></td>
+<td style="text-align: left;">Sign in → <strong>Create new token</strong> (<code>hf_...</code>) → Paste &amp; Test</td>
 </tr>
 <tr>
 <td style="text-align: left;"><strong>OpenAI (GPT-4o / o-series)</strong></td>
 <td style="text-align: left;">Pay-As-You-Go</td>
 <td style="text-align: left;"><a href="https://platform.openai.com/api-keys">platform.openai.com/api-keys</a></td>
-<td style="text-align: left;">Sign in → Click <strong>Create new secret key</strong> → Paste below</td>
+<td style="text-align: left;">Sign in → <strong>Create new secret key</strong> → Paste &amp; Test</td>
 </tr>
 <tr>
 <td style="text-align: left;"><strong>Anthropic (Claude)</strong></td>
 <td style="text-align: left;">Pay-As-You-Go</td>
 <td style="text-align: left;"><a href="https://console.anthropic.com/settings/keys">console.anthropic.com/settings/keys</a></td>
-<td style="text-align: left;">Sign in → Click <strong>Create Key</strong> → Paste below</td>
+<td style="text-align: left;">Sign in → <strong>Create Key</strong> → Paste &amp; Test</td>
 </tr>
 </tbody>
 </table>
 <blockquote>
-<p><strong>Zero Cognitive Load &amp; Privacy:</strong> You can paste a raw key (<code>AIza...</code>, <code>gsk_...</code>, <code>sk-...</code>) <strong>or</strong> an entire <code>.env</code> line (<code>GEMINI_API_KEY=...</code>)—the app auto-detects the provider automatically. Your key stays <strong>strictly inside your own browser (<code>localStorage</code>)</strong>, is never saved on the server, and is never shared with other users.</p>
+<p><strong>Zero Cognitive Load, Live Testing &amp; Privacy:</strong>
+- Paste a raw key (<code>AIza...</code>, <code>gsk_...</code>, <code>hf_...</code>, <code>sk-...</code>) <strong>or</strong> a <code>.env</code> line (<code>GEMINI_API_KEY=...</code>) — the app auto-detects the provider automatically.
+- Click <strong>🧪 Test Key Live</strong> inside the modal before saving to run a minimal 10-token smoke test and confirm your key works end-to-end.
+- <strong>Privacy &amp; Rate Limits:</strong> Your key stays <strong>strictly inside your browser (<code>localStorage</code>)</strong> and is never saved on the server. Note that free cloud tiers have request limits (<code>429</code> if exceeded) and may log prompts—keep confidential or PII data on <strong>Free Local</strong>.</p>
 </blockquote>
 <h3 id="fast-track-option-b-start-from-a-ready-made-industry-blueprint">Fast-Track Option B: Start From a Ready-Made Industry Blueprint<a class="headerlink" href="#fast-track-option-b-start-from-a-ready-made-industry-blueprint" title="Permanent link">&para;</a></h3>
 <p>Don't want to write instructions from scratch?</p>
