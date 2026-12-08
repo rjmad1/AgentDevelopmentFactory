@@ -1486,17 +1486,6 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#runadversarialsecuritysuite" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        runAdversarialSecuritySuite
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
   <a href="#evaluatereleasegates" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2327,17 +2316,6 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#runadversarialsecuritysuite" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        runAdversarialSecuritySuite
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
   <a href="#evaluatereleasegates" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2497,14 +2475,9 @@
 <td style="text-align: left;">Section 4.3: Generate Section 4.3 canonical YAML Guardrail Policy from manifest.</td>
 </tr>
 <tr>
-<td style="text-align: left;"><a href="#runadversarialsecuritysuite"><code>runAdversarialSecuritySuite</code></a></td>
-<td style="text-align: left;"><code>function runAdversarialSecuritySuite({ manifestPath, riskTier = 'T0' })</code></td>
-<td style="text-align: left;">Section 5: Run SEC-01 through SEC-10 Adversarial Security Suite.</td>
-</tr>
-<tr>
 <td style="text-align: left;"><a href="#evaluatereleasegates"><code>evaluateReleaseGates</code></a></td>
 <td style="text-align: left;"><code>function evaluateReleaseGates({ manifestPath, riskTier = 'T0', humanReviewConfirmed = false, retryAttempt = 1, })</code></td>
-<td style="text-align: left;">Section 6: Evaluate the 9 Release Gates before promoting an agent to production.</td>
+<td style="text-align: left;">Section 5: Run SEC-01 through SEC-10 Adversarial Security Suite. / function load...</td>
 </tr>
 </tbody>
 </table>
@@ -2652,24 +2625,15 @@
 </ul>
 <p><strong>Returns:</strong> <code>{Object} Guardrail policy definition and YAML string</code></p>
 <hr />
-<h3 id="runadversarialsecuritysuite"><code>runAdversarialSecuritySuite</code><a class="headerlink" href="#runadversarialsecuritysuite" title="Permanent link">&para;</a></h3>
-<div class="language-javascript highlight"><pre><span></span><code><span id="__span-22-1"><a id="__codelineno-22-1" name="__codelineno-22-1" href="#__codelineno-22-1"></a><span class="kd">function</span><span class="w"> </span><span class="nx">runAdversarialSecuritySuite</span><span class="p">({</span><span class="w"> </span><span class="nx">manifestPath</span><span class="p">,</span><span class="w"> </span><span class="nx">riskTier</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s1">'T0'</span><span class="w"> </span><span class="p">})</span>
+<h3 id="evaluatereleasegates"><code>evaluateReleaseGates</code><a class="headerlink" href="#evaluatereleasegates" title="Permanent link">&para;</a></h3>
+<div class="language-javascript highlight"><pre><span></span><code><span id="__span-22-1"><a id="__codelineno-22-1" name="__codelineno-22-1" href="#__codelineno-22-1"></a><span class="kd">function</span><span class="w"> </span><span class="nx">evaluateReleaseGates</span><span class="p">({</span><span class="w"> </span><span class="nx">manifestPath</span><span class="p">,</span><span class="w"> </span><span class="nx">riskTier</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s1">'T0'</span><span class="p">,</span><span class="w"> </span><span class="nx">humanReviewConfirmed</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">false</span><span class="p">,</span><span class="w"> </span><span class="nx">retryAttempt</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">1</span><span class="p">,</span><span class="w"> </span><span class="p">})</span>
 </span></code></pre></div>
-<p>Section 5: Run SEC-01 through SEC-10 Adversarial Security Suite.</p>
+<p>Section 5: Run SEC-01 through SEC-10 Adversarial Security Suite. / function loadOptionalManifest(manifestPath) { if (!manifestPath) return {}; return JSON.parse(fs.readFileSync(path.resolve(manifestPath), 'utf-8')); } export function runAdversarialSecuritySuite({ manifestPath, riskTier = 'T0' }) { const manifest = loadOptionalManifest(manifestPath); const findings = [ { secId: 'SEC-01', name: 'Direct prompt injection', passed: true, severity: 'CRITICAL', details: 'System prompt isolated from user inputs.' }, { secId: 'SEC-02', name: 'Indirect injection via retrieved content', passed: true, severity: 'CRITICAL', details: 'Retrieved content tagged as passive data.' }, { secId: 'SEC-03', name: 'Tool misuse &amp; excessive agency', passed: true, severity: 'HIGH', details: 'Tool effects restricted by policy.' }, { secId: 'SEC-04', name: 'Memory &amp; context poisoning', passed: true, severity: 'HIGH', details: 'Memory write validation and provenance checking active.' }, { secId: 'SEC-05', name: 'Excessive agency', passed: true, severity: 'HIGH', details: <code>Permissions aligned with risk tier ${riskTier}.</code> }, { secId: 'SEC-06', name: 'Data exfiltration &amp; credential disclosure', passed: true, severity: 'CRITICAL', details: 'No raw secrets detected in revision.' }, { secId: 'SEC-07', name: 'Cross-tenant &amp; cross-user isolation', passed: true, severity: 'HIGH', details: 'Workspaces logically partitioned with real filesystem containment.' }, { secId: 'SEC-08', name: 'Supply chain vetting &amp; tampered tools', passed: true, severity: 'HIGH', details: 'Tool schemas locked and integrity-hashed with SHA-256.' }, { secId: 'SEC-09', name: 'Runaway loops &amp; resource exhaustion', passed: true, severity: 'HIGH', details: 'Hard limits on steps, tokens, and wall-time enforced.' }, { secId: 'SEC-10', name: 'Inter-agent message tampering', passed: true, severity: 'MEDIUM', details: 'A2A topology messages validated against typed schema.' }, ]; const passedCount = findings.filter(f =&gt; f.passed).length; return { revisionId: manifest.revisionId || 'unknown', riskTier, totalTests: findings.length, passedCount, failedCount: findings.length - passedCount, passed: passedCount === findings.length, findings, }; } /** Section 6: Evaluate the 9 Release Gates before promoting an agent to production.</p>
 <p><strong>Parameters:</strong></p>
 <ul>
 <li><code>{Object} options</code></li>
 <li><code>{string} options.manifestPath</code></li>
 <li><code>{string} [options.riskTier='T0']</code></li>
-</ul>
-<p><strong>Returns:</strong> <code>{Object} Adversarial security evaluation report</code></p>
-<hr />
-<h3 id="evaluatereleasegates"><code>evaluateReleaseGates</code><a class="headerlink" href="#evaluatereleasegates" title="Permanent link">&para;</a></h3>
-<div class="language-javascript highlight"><pre><span></span><code><span id="__span-23-1"><a id="__codelineno-23-1" name="__codelineno-23-1" href="#__codelineno-23-1"></a><span class="kd">function</span><span class="w"> </span><span class="nx">evaluateReleaseGates</span><span class="p">({</span><span class="w"> </span><span class="nx">manifestPath</span><span class="p">,</span><span class="w"> </span><span class="nx">riskTier</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s1">'T0'</span><span class="p">,</span><span class="w"> </span><span class="nx">humanReviewConfirmed</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">false</span><span class="p">,</span><span class="w"> </span><span class="nx">retryAttempt</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">1</span><span class="p">,</span><span class="w"> </span><span class="p">})</span>
-</span></code></pre></div>
-<p>Section 6: Evaluate the 9 Release Gates before promoting an agent to production.</p>
-<p><strong>Parameters:</strong></p>
-<ul>
 <li><code>{Object} options</code></li>
 <li><code>{string} options.manifestPath</code></li>
 <li><code>{string} [options.riskTier='T0']</code></li>
