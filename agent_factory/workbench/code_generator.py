@@ -80,6 +80,11 @@ class KnowledgeDocumentAgent:
     """Ingests multi-format documents, extracts concepts, and answers queries with verbatim citations."""
 
     SUPPORTED_EXTS = {{".md", ".markdown", ".txt", ".csv", ".json", ".yaml", ".yml"}}
+    STOPWORDS = {{
+        "must", "with", "from", "that", "this", "have", "will", "into",
+        "they", "their", "them", "been", "were", "when", "what", "which",
+        "your", "about", "also", "only", "such", "than", "then",
+    }}
 
     def __init__(self):
         self.documents: List[Dict[str, Any]] = []
@@ -115,7 +120,8 @@ class KnowledgeDocumentAgent:
                 }})
                 for word in re.findall(r"[A-Za-z][A-Za-z0-9_-]{{3,}}", stripped):
                     key = word.lower()
-                    concept_counts[key] = concept_counts.get(key, 0) + 1
+                    if key not in self.STOPWORDS:
+                        concept_counts[key] = concept_counts.get(key, 0) + 1
 
             self.documents.append({{
                 "file": doc_file.name,

@@ -15,6 +15,10 @@ class TestGenerator:
         fixtures_dir.mkdir(parents=True, exist_ok=True)
 
         if archetype == "knowledge_document":
+            for stale_csv in ("clean_sample.csv", "anomalous_sample.csv"):
+                stale_path = fixtures_dir / stale_csv
+                if stale_path.exists():
+                    stale_path.unlink()
             policy_doc = fixtures_dir / "sample_policy.md"
             policy_doc.write_text(
                 "# Enterprise Knowledge Policy\n\n"

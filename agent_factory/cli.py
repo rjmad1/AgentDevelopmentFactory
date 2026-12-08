@@ -263,9 +263,14 @@ def cmd_run(args):
     rt = LocalProcessRuntime()
     limits = ExecutionLimits(max_wall_time_seconds=60)
     resolved_input = str(Path(args.input).resolve())
+    run_args = [resolved_input, args.outdir or "artifacts"]
+    if getattr(args, "query", None):
+        run_args.append(args.query)
+    elif getattr(args, "threshold", None) is not None:
+        run_args.append(str(args.threshold))
     res = rt.execute(
         entrypoint_script=entrypoint,
-        args=[resolved_input, args.outdir or "artifacts", str(args.threshold or 3.0)],
+        args=run_args,
         limits=limits,
         workdir=DEPLOYMENT_DIR / args.agent_id,
     )
@@ -411,7 +416,8 @@ def main():
     p_run.add_argument("agent_id")
     p_run.add_argument("--input", required=True)
     p_run.add_argument("--outdir", default=None)
-    p_run.add_argument("--threshold", type=float, default=3.0)
+    p_run.add_argument("--threshold", type=float, default=None)
+    p_run.add_argument("--query", default=None, help="Grounded query for knowledge document agents")
     p_run.set_defaults(func=cmd_run)
 
     # triage
