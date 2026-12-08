@@ -1,33 +1,33 @@
 {
-  "compiled_at_iso": "2026-12-08T06:53:47.179Z",
+  "compiled_at_iso": "2026-12-08T06:55:28.900Z",
   "total_schemas": 4,
   "schemas": {
     "UniversalAgentSpec": {
       "schema_name": "UniversalAgentSpec",
       "source_file": "agent_factory/specs/schema.py",
       "sha256": "17327ddc94dc91491ac2bb9fa13e47363808a550a18d8d94dbd2f28ac742366b",
-      "last_compiled_iso": "2026-12-08T06:53:47.179Z",
+      "last_compiled_iso": "2026-12-08T06:55:28.900Z",
       "fields_count": 13
     },
     "NistGuardrailsCatalog": {
       "schema_name": "NistGuardrailsCatalog",
       "source_file": "agent_factory/guardrails/nemo_nist.py",
       "sha256": "702eeb564d297fe29cce1ad40bf0a63e89755a8ed53819ba22c5e07014d17d94",
-      "last_compiled_iso": "2026-12-08T06:53:47.179Z",
+      "last_compiled_iso": "2026-12-08T06:55:28.900Z",
       "fields_count": 11
     },
     "CapabilityRegistry": {
       "schema_name": "CapabilityRegistry",
       "source_file": "data/capability_registry.json",
       "sha256": "2d816efbcb8c47d9411618776cc793cc1d11b3971f166dabf694e9c603d18a62",
-      "last_compiled_iso": "2026-12-08T06:53:47.179Z",
+      "last_compiled_iso": "2026-12-08T06:55:28.900Z",
       "fields_count": 2
     },
     "ScoringRubrics": {
       "schema_name": "ScoringRubrics",
       "source_file": "schemas/evals/scoring_rubrics.json",
       "sha256": "378d2e4fb0831e61f5cea5ab70830ae41681010e606fc4d0694f1d6abadd4cb7",
-      "last_compiled_iso": "2026-12-08T06:53:47.179Z",
+      "last_compiled_iso": "2026-12-08T06:55:28.900Z",
       "fields_count": 3
     }
   }
