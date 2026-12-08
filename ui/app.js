@@ -2292,18 +2292,89 @@ document.addEventListener('DOMContentLoaded', () => {
     btnDownloadPackView4.addEventListener('click', () => buildAndDownloadAgentPack(btnDownloadPackView4, document.getElementById('expressPackResult')));
   }
 
+  // Clear Session & Restart Wizard Helper (explicitly wipes client session state & browser storage)
+  function clearSessionData() {
+    if (briefInput) briefInput.value = '';
+    const targetSel = document.getElementById('targetPlatformSelect');
+    if (targetSel) targetSel.value = 'antigravity';
+
+    state.currentTier = 'T1';
+    state.selectedPattern = 'orchestrator-worker';
+    state.targetPlatform = 'antigravity';
+    state.attachedDocuments = [];
+    state.lastProcessedGoal = '';
+    state.humanApproved = false;
+    state.lastBuiltPack = null;
+    state.stepsCompleted = {
+      'view-intake': false,
+      'view-patterns': false,
+      'view-guardrails': false,
+      'view-evals': false,
+      'view-ops': false,
+      'view-docs': false,
+    };
+
+    document.querySelectorAll('.md-step-item').forEach((s, idx) => {
+      s.classList.remove('completed');
+      const circle = s.querySelector('.md-step-circle');
+      if (circle) circle.textContent = String(idx + 1);
+    });
+
+    if (typeof renderAttachedDocsList === 'function') {
+      renderAttachedDocsList();
+    }
+
+    const gBox8 = document.getElementById('gateBox8');
+    const gBadge8 = document.getElementById('gate8Badge');
+    if (gBox8) gBox8.className = 'md-gate-box';
+    if (gBadge8) {
+      gBadge8.textContent = 'PENDING';
+      gBadge8.className = 'md-chip';
+    }
+    const revName = document.getElementById('humanReviewerName');
+    const revRole = document.getElementById('humanReviewerRole');
+    if (revName) revName.value = '';
+    if (revRole) revRole.value = '';
+
+    ['expressPackResult', 'view4PackResult'].forEach((id) => {
+      const box = document.getElementById(id);
+      if (box) {
+        box.style.display = 'none';
+        box.innerHTML = '';
+      }
+    });
+
+    state.byok = {
+      provider: 'local-free',
+      providerName: 'Built-in Free Local / Simulation',
+      envVarName: 'OLLAMA_HOST',
+      maskedKey: '',
+      key: '',
+    };
+    const byokSel = document.getElementById('byokProviderSelect');
+    const byokInp = document.getElementById('byokApiKeyInput');
+    if (byokSel) byokSel.value = 'local-free';
+    if (byokInp) byokInp.value = '';
+    if (typeof renderByokGuide === 'function') renderByokGuide('local-free');
+    if (typeof updateByokHeaderBadge === 'function') updateByokHeaderBadge();
+
+    try { localStorage.removeItem('adf_wizard_state'); } catch { /* ignore */ }
+    try { localStorage.removeItem('adf_byok_config'); } catch { /* ignore */ }
+    try { sessionStorage.clear(); } catch { /* ignore */ }
+
+    switchView('view-intake');
+    showSnackbar('Session data cleared. Ready to design a fresh assistant!', '🧹');
+  }
+
+  const btnClearSession = document.getElementById('btnClearSession');
+  if (btnClearSession) {
+    btnClearSession.addEventListener('click', clearSessionData);
+  }
+
   // Restart Wizard Button
   const btnRestart = document.getElementById('btnRestartWizard');
   if (btnRestart) {
-    btnRestart.addEventListener('click', () => {
-      if (briefInput) briefInput.value = '';
-      state.attachedDocuments = [];
-      state.humanApproved = false;
-      state.stepsCompleted = new Set();
-      try { localStorage.removeItem('adf_wizard_state'); } catch { /* ignore */ }
-      switchView('view-intake');
-      showSnackbar('Wizard reset. Ready to design another assistant!', '🔄');
-    });
+    btnRestart.addEventListener('click', clearSessionData);
   }
 
   // Distributed Tracing

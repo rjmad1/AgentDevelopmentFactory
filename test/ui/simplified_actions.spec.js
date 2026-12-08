@@ -75,4 +75,27 @@ test.describe('1-Primary-Action Workflow Simplification', () => {
     await expect(dlLink).toBeVisible();
     await expect(dlLink).toHaveAttribute('href', /\/api\/workbench\/download\?bundle=.*\.zip/);
   });
+
+  test('Clear Session button wipes inputs, browser storage, and resets to Step 1', async ({ page }) => {
+    await page.locator('#briefInput').fill('Temporary session prompt to be cleared explicitly');
+    await page.evaluate(() => {
+      localStorage.setItem('adf_byok_config', JSON.stringify({ provider: 'openai', key: 'sk-test-temp' }));
+    });
+    await page.locator('.md-nav-item[data-view="view-evals"]').click();
+    await expect(page.locator('#view-evals')).toHaveClass(/active/);
+
+    const clearBtn = page.locator('#btnClearSession');
+    await expect(clearBtn).toBeVisible();
+    await clearBtn.click();
+
+    await expect(page.locator('#view-intake')).toHaveClass(/active/);
+    await expect(page.locator('#briefInput')).toHaveValue('');
+    const storageCheck = await page.evaluate(() => ({
+      wizard: localStorage.getItem('adf_wizard_state'),
+      byok: localStorage.getItem('adf_byok_config'),
+    }));
+    expect(storageCheck.wizard).toBeNull();
+    expect(storageCheck.byok).toBeNull();
+    await expect(page.locator('#appSnackbar')).toContainText('Session data cleared');
+  });
 });
