@@ -15,7 +15,7 @@ class HermesHarnessAdapter(HarnessAdapter):
     """Integrates with the installed Hermes Agent CLI (v0.22.6)."""
 
     def __init__(self, hermes_executable: Optional[str] = None):
-        self.hermes_exe = hermes_executable or shutil.which("hermes") or r"C:\Users\rajaj\.local\bin\hermes.cmd"
+        self.hermes_exe = hermes_executable or shutil.which("hermes") or "hermes"
 
     def is_available(self) -> bool:
         return Path(self.hermes_exe).exists() or shutil.which("hermes") is not None

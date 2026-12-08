@@ -2,6 +2,7 @@
 OmniRoute Gateway Model Adapter (OpenAI-compatible HTTP Interface).
 """
 
+import os
 import json
 from typing import Dict, Any, Optional
 import urllib.request
@@ -13,16 +14,19 @@ from agent_factory.adapters.base import ModelAdapter
 class OmniRouteModelAdapter(ModelAdapter):
     """Adapter connecting to local OmniRoute gateway on port 20128."""
 
-    def __init__(self, endpoint: str = "http://127.0.0.1:20128/v1", api_key: str = "local_omniroute_token", model: str = "hermes-reasoning"):
+    def __init__(self, endpoint: str = "http://127.0.0.1:20128/v1", api_key: Optional[str] = None, model: str = "hermes-reasoning"):
         self.endpoint = endpoint.rstrip("/")
-        self.api_key = api_key
+        self.api_key = api_key if api_key is not None else os.environ.get("OMNIROUTE_API_KEY")
         self.model = model
+
+    def _auth_headers(self) -> Dict[str, str]:
+        return {"Authorization": f"Bearer {self.api_key}"} if self.api_key else {}
 
     def check_health(self) -> bool:
         try:
             req = urllib.request.Request(
                 f"{self.endpoint}/models",
-                headers={"Authorization": f"Bearer {self.api_key}"},
+                headers=self._auth_headers(),
                 method="GET",
             )
             with urllib.request.urlopen(req, timeout=1.5) as resp:
@@ -50,7 +54,7 @@ class OmniRouteModelAdapter(ModelAdapter):
             data=data,
             headers={
                 "Content-Type": "application/json",
-                "Authorization": f"Bearer {self.api_key}",
+                **self._auth_headers(),
             },
             method="POST",
         )
