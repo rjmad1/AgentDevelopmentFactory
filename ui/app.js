@@ -1392,7 +1392,8 @@ document.addEventListener('DOMContentLoaded', () => {
         triageRationale.textContent = triageRes.rationale || 'Analysis complete. Operating boundaries established.';
 
         if (estimateRes && tokenBudgetChip) {
-          tokenBudgetChip.textContent = `~${estimateRes.projectedTokens || '1,850'} tokens / run (Within Free Budget)`;
+          const estTokens = estimateRes.projectedTokensPerRun ?? estimateRes.projectedTokens ?? '1,850';
+          tokenBudgetChip.textContent = `~${estTokens} tokens / run (Within Free Budget)`;
         }
 
         triageContainer.style.display = 'block';
@@ -1416,8 +1417,9 @@ document.addEventListener('DOMContentLoaded', () => {
       btnEstimate.textContent = '💰 Check Budget ($0.00 Free)';
 
       if (res) {
+        const costVal = Number(res.projectedCostUsd ?? res.spendCeiling ?? 0);
         showSnackbar(
-          `Budget Confirmed: Zero-Cost Token Ceiling Enforced. Projected Spend: $${res.spendCeiling.toFixed(2)} USD (100% Free).`,
+          `Budget Confirmed: Zero-Cost Token Ceiling Enforced. Projected Spend: $${costVal.toFixed(2)} USD (100% Free).`,
           '💵',
           'GOT IT',
           null,
@@ -1810,7 +1812,7 @@ document.addEventListener('DOMContentLoaded', () => {
       }
 
       // 3. Run Laya Quality Judge
-      const layaRes = await callApi('/api/laya-eval', 'POST', { briefText: state.lastProcessedGoal || 'Default agent' });
+      const layaRes = await callApi('/api/eval-judge', 'POST', { briefText: state.lastProcessedGoal || 'Default agent' });
       if (layaRes && layaRes.rubrics) {
         const hgEl = document.getElementById('judgeScoreHg');
         const ifEl = document.getElementById('judgeScoreIf');

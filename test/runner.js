@@ -1216,6 +1216,142 @@ export function executeFullSuite(runLabel) {
     assert(result.success === true, 'Remote token security gate verified');
   });
 
+  recordTest('33. (API Contract & Error Boundaries) Full REST Endpoint Matrix, Malformed JSON & Static Traversal', () => {
+    const testScript = `
+      import { startServer } from './src/server.js';
+      import http from 'node:http';
+
+      function req(url, method = 'GET', rawBody = null, headers = {}) {
+        return new Promise((resolve, reject) => {
+          const parsed = new URL(url);
+          const opts = {
+            hostname: parsed.hostname,
+            port: parsed.port,
+            path: parsed.pathname + parsed.search,
+            method,
+            headers: { ...headers }
+          };
+          if (rawBody !== null) {
+            if (!opts.headers['Content-Type']) opts.headers['Content-Type'] = 'application/json';
+            opts.headers['Content-Length'] = Buffer.byteLength(rawBody);
+          }
+          const r = http.request(opts, res => {
+            let data = '';
+            res.on('data', chunk => data += chunk);
+            res.on('end', () => {
+              try {
+                resolve({ status: res.statusCode, headers: res.headers, body: JSON.parse(data) });
+              } catch {
+                resolve({ status: res.statusCode, headers: res.headers, body: data });
+              }
+            });
+          });
+          r.on('error', reject);
+          if (rawBody !== null) r.write(rawBody);
+          r.end();
+        });
+      }
+
+      async function run() {
+        const s = await startServer(0, ${JSON.stringify(testStoreDir)});
+        try {
+          // 1. Core API endpoints
+          const est = await req(s.url + '/api/estimate', 'POST', JSON.stringify({ briefText: 'CSV analyzer', baseTokens: 1200 }));
+          if (est.status !== 200 || est.body.projectedCostUsd !== 0 || est.body.isFeasible !== true) throw new Error('Invalid /api/estimate');
+
+          const sec = await req(s.url + '/api/sec-evals', 'POST', JSON.stringify({ riskTier: 'T1' }));
+          if (sec.status !== 200 || !Array.isArray(sec.body.findings)) throw new Error('Invalid /api/sec-evals');
+
+          const gates = await req(s.url + '/api/eval-gates', 'POST', JSON.stringify({ riskTier: 'T1', humanReviewConfirmed: true }));
+          if (gates.status !== 200 || !Array.isArray(gates.body.gates) || !gates.body.gates[0].gateNumber || !gates.body.gates[0].status) {
+            throw new Error('Invalid /api/eval-gates contract');
+          }
+
+          const guard = await req(s.url + '/api/guardrails', 'POST', JSON.stringify({ riskTier: 'T3' }));
+          if (guard.status !== 200 || guard.body.policy?.limits?.max_cost_per_run_usd !== 0) {
+            throw new Error('Invalid /api/guardrails $0.00 ceiling contract');
+          }
+
+          const judge = await req(s.url + '/api/eval-judge', 'POST', JSON.stringify({ briefText: 'CSV analyzer' }));
+          if (judge.status !== 200 || typeof judge.body.promoted !== 'boolean') throw new Error('Invalid /api/eval-judge');
+
+          const gAudit = await req(s.url + '/api/guardrails/audit', 'GET');
+          if (gAudit.status !== 200) throw new Error('Invalid /api/guardrails/audit');
+
+          const gVerify = await req(s.url + '/api/guardrails/verify', 'POST', JSON.stringify({ prompt: 'Hello' }));
+          if (gVerify.status !== 200) throw new Error('Invalid /api/guardrails/verify');
+
+          const rtRun = await req(s.url + '/api/redteam/run', 'POST', JSON.stringify({}));
+          if (rtRun.status !== 200 || typeof rtRun.body.block_rate_percentage !== 'number') throw new Error('Invalid /api/redteam/run');
+
+          const rtRep = await req(s.url + '/api/redteam/report', 'GET');
+          if (rtRep.status !== 200) throw new Error('Invalid /api/redteam/report');
+
+          const traces = await req(s.url + '/api/traces', 'GET');
+          if (traces.status !== 200 || !Array.isArray(traces.body.traces)) throw new Error('Invalid /api/traces');
+
+          const scaling = await req(s.url + '/api/scaling', 'GET');
+          if (scaling.status !== 200) throw new Error('Invalid /api/scaling');
+
+          const spike = await req(s.url + '/api/scaling/simulate-spike', 'POST', JSON.stringify({ taskCount: 6 }));
+          if (spike.status !== 200) throw new Error('Invalid /api/scaling/simulate-spike');
+
+          const diag = await req(s.url + '/api/heal/diagnose', 'POST', JSON.stringify({ errorText: 'SyntaxError' }));
+          if (diag.status !== 200) throw new Error('Invalid /api/heal/diagnose');
+
+          const repair = await req(s.url + '/api/heal/repair', 'POST', JSON.stringify({ text: '{"a": 1,}' }));
+          if (repair.status !== 200) throw new Error('Invalid /api/heal/repair');
+
+          const syncStatus = await req(s.url + '/api/sync/status', 'GET');
+          if (syncStatus.status !== 200) throw new Error('Invalid /api/sync/status');
+
+          const syncRec = await req(s.url + '/api/sync/reconcile', 'POST', JSON.stringify({}));
+          if (syncRec.status !== 200) throw new Error('Invalid /api/sync/reconcile');
+
+          const revs = await req(s.url + '/api/revisions', 'GET');
+          if (revs.status !== 200 || !Array.isArray(revs.body.revisions)) throw new Error('Invalid /api/revisions');
+
+          const evts = await req(s.url + '/api/events', 'GET');
+          if (evts.status !== 200 || !Array.isArray(evts.body.events)) throw new Error('Invalid /api/events');
+
+          // 2. Negative / Error Boundaries
+          const badJson = await req(s.url + '/api/triage', 'POST', '{not-valid-json');
+          if (badJson.status !== 400) throw new Error('Expected 400 on malformed JSON, got ' + badJson.status);
+
+          const notFoundApi = await req(s.url + '/api/nonexistent-endpoint', 'GET');
+          if (notFoundApi.status !== 404) throw new Error('Expected 404 on unknown API route, got ' + notFoundApi.status);
+
+          const staticTraversal = await req(s.url + '/../package.json', 'GET');
+          if (staticTraversal.status !== 403 && staticTraversal.status !== 404) {
+            throw new Error('Expected 403/404 on static traversal, got ' + staticTraversal.status);
+          }
+
+          const optionsRes = await req(s.url + '/api/health', 'OPTIONS');
+          if (optionsRes.status !== 204) throw new Error('Expected 204 on OPTIONS preflight, got ' + optionsRes.status);
+
+          process.stdout.write(JSON.stringify({ success: true, endpointsVerified: 17 }));
+        } finally {
+          s.server.close();
+        }
+      }
+      run().catch(err => {
+        process.stderr.write(err.stack || err.message);
+        process.exit(1);
+      });
+    `;
+
+    const res = spawnSync('node', ['--input-type=module', '-e', testScript], {
+      cwd: projectRoot,
+      encoding: 'utf-8',
+    });
+
+    if (res.status !== 0) {
+      throw new Error(`API contract matrix failed: ${res.stderr || res.stdout}`);
+    }
+    const result = JSON.parse(res.stdout);
+    assert(result.success === true && result.endpointsVerified === 17, 'All 17 REST endpoints & error boundaries verified');
+  });
+
   log(`\n==================================================`);
   log(`SUITE SUMMARY [${runLabel}]`);
   log(`==================================================`);

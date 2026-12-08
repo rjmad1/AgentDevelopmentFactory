@@ -38,10 +38,13 @@ test.describe('1-Primary-Action Workflow Simplification', () => {
     // Click unified verification
     await verifyBtn.click();
 
-    // Verify button transforms to signoff action once complete
+    // Verify button transforms to signoff action once complete and modal opens for Gate 8
     await expect(verifyBtn).toHaveText(/Personal Approval Signoff/i);
+    await expect(page.locator('#hitlModal')).toHaveClass(/open/);
 
-    // Clicking it opens the human approval modal
+    // Dismiss and verify clicking the transformed signoff button re-opens the modal
+    await page.locator('#btnCancelHitl').click();
+    await expect(page.locator('#hitlModal')).not.toHaveClass(/open/);
     await verifyBtn.click();
     await expect(page.locator('#hitlModal')).toHaveClass(/open/);
   });

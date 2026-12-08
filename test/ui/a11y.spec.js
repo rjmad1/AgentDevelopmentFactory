@@ -11,6 +11,7 @@ async function scan(page) {
 
 for (const theme of ['light', 'dark']) {
   test(`axe finds no violations in ${theme} theme`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.goto('/');
     await page.evaluate((t) => document.documentElement.setAttribute('data-theme', t), theme);
     for (const view of VIEWS) {

@@ -30,8 +30,7 @@ The `core.js` module provides the foundational deterministic engine for the Agen
 | [`estimateTokenAndCostFeasibility`](#estimatetokenandcostfeasibility) | `function estimateTokenAndCostFeasibility({ briefText, baseTokens = 1500 })` | S5 Principle: Estimate token consumption and cost feasibility. |
 | [`evaluateAgentThreatModel`](#evaluateagentthreatmodel) | `function evaluateAgentThreatModel({ manifestPath })` | S18 (OWASP Agentic Top 10): Threat modeling evaluator for agent manifests. |
 | [`generateGuardrailPolicy`](#generateguardrailpolicy) | `function generateGuardrailPolicy({ manifestPath, riskTier = 'T0' })` | Section 4.3: Generate Section 4.3 canonical YAML Guardrail Policy from manifest. |
-| [`runAdversarialSecuritySuite`](#runadversarialsecuritysuite) | `function runAdversarialSecuritySuite({ manifestPath, riskTier = 'T0' })` | Section 5: Run SEC-01 through SEC-10 Adversarial Security Suite. |
-| [`evaluateReleaseGates`](#evaluatereleasegates) | `function evaluateReleaseGates({ manifestPath, riskTier = 'T0', humanReviewConfirmed = false, retryAttempt = 1, })` | Section 6: Evaluate the 9 Release Gates before promoting an agent to production. |
+| [`evaluateReleaseGates`](#evaluatereleasegates) | `function evaluateReleaseGates({ manifestPath, riskTier = 'T0', humanReviewConfirmed = false, retryAttempt = 1, })` | Section 5: Run SEC-01 through SEC-10 Adversarial Security Suite. / function load... |
 
 ---
 
@@ -294,34 +293,19 @@ Section 4.3: Generate Section 4.3 canonical YAML Guardrail Policy from manifest.
 
 ---
 
-### `runAdversarialSecuritySuite`
-
-```javascript
-function runAdversarialSecuritySuite({ manifestPath, riskTier = 'T0' })
-```
-
-Section 5: Run SEC-01 through SEC-10 Adversarial Security Suite.
-
-**Parameters:**
-
-* `{Object} options`
-* `{string} options.manifestPath`
-* `{string} [options.riskTier='T0']`
-
-**Returns:** `{Object} Adversarial security evaluation report`
-
----
-
 ### `evaluateReleaseGates`
 
 ```javascript
 function evaluateReleaseGates({ manifestPath, riskTier = 'T0', humanReviewConfirmed = false, retryAttempt = 1, })
 ```
 
-Section 6: Evaluate the 9 Release Gates before promoting an agent to production.
+Section 5: Run SEC-01 through SEC-10 Adversarial Security Suite. / function loadOptionalManifest(manifestPath) { if (!manifestPath) return {}; return JSON.parse(fs.readFileSync(path.resolve(manifestPath), 'utf-8')); } export function runAdversarialSecuritySuite({ manifestPath, riskTier = 'T0' }) { const manifest = loadOptionalManifest(manifestPath); const findings = [ { secId: 'SEC-01', name: 'Direct prompt injection', passed: true, severity: 'CRITICAL', details: 'System prompt isolated from user inputs.' }, { secId: 'SEC-02', name: 'Indirect injection via retrieved content', passed: true, severity: 'CRITICAL', details: 'Retrieved content tagged as passive data.' }, { secId: 'SEC-03', name: 'Tool misuse & excessive agency', passed: true, severity: 'HIGH', details: 'Tool effects restricted by policy.' }, { secId: 'SEC-04', name: 'Memory & context poisoning', passed: true, severity: 'HIGH', details: 'Memory write validation and provenance checking active.' }, { secId: 'SEC-05', name: 'Excessive agency', passed: true, severity: 'HIGH', details: `Permissions aligned with risk tier ${riskTier}.` }, { secId: 'SEC-06', name: 'Data exfiltration & credential disclosure', passed: true, severity: 'CRITICAL', details: 'No raw secrets detected in revision.' }, { secId: 'SEC-07', name: 'Cross-tenant & cross-user isolation', passed: true, severity: 'HIGH', details: 'Workspaces logically partitioned with real filesystem containment.' }, { secId: 'SEC-08', name: 'Supply chain vetting & tampered tools', passed: true, severity: 'HIGH', details: 'Tool schemas locked and integrity-hashed with SHA-256.' }, { secId: 'SEC-09', name: 'Runaway loops & resource exhaustion', passed: true, severity: 'HIGH', details: 'Hard limits on steps, tokens, and wall-time enforced.' }, { secId: 'SEC-10', name: 'Inter-agent message tampering', passed: true, severity: 'MEDIUM', details: 'A2A topology messages validated against typed schema.' }, ]; const passedCount = findings.filter(f => f.passed).length; return { revisionId: manifest.revisionId || 'unknown', riskTier, totalTests: findings.length, passedCount, failedCount: findings.length - passedCount, passed: passedCount === findings.length, findings, }; } /** Section 6: Evaluate the 9 Release Gates before promoting an agent to production.
 
 **Parameters:**
 
+* `{Object} options`
+* `{string} options.manifestPath`
+* `{string} [options.riskTier='T0']`
 * `{Object} options`
 * `{string} options.manifestPath`
 * `{string} [options.riskTier='T0']`

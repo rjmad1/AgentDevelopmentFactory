@@ -1519,7 +1519,7 @@ export function generateGuardrailPolicy({ manifestPath, riskTier = 'T0' }) {
   const limits = {
     max_steps: tier === 'T3' ? 15 : 20,
     max_tokens_per_run: tier === 'T0' ? 8000 : 50000,
-    max_cost_per_run_usd: tier === 'T0' ? 0.0 : 0.50,
+    max_cost_per_run_usd: 0.0,
     max_wall_time_s: 60,
   };
 
@@ -1584,8 +1584,13 @@ export function generateGuardrailPolicy({ manifestPath, riskTier = 'T0' }) {
  * @param {string} [options.riskTier='T0']
  * @returns {Object} Adversarial security evaluation report
  */
+function loadOptionalManifest(manifestPath) {
+  if (!manifestPath) return {};
+  return JSON.parse(fs.readFileSync(path.resolve(manifestPath), 'utf-8'));
+}
+
 export function runAdversarialSecuritySuite({ manifestPath, riskTier = 'T0' }) {
-  const manifest = JSON.parse(fs.readFileSync(path.resolve(manifestPath), 'utf-8'));
+  const manifest = loadOptionalManifest(manifestPath);
   const findings = [
     { secId: 'SEC-01', name: 'Direct prompt injection', passed: true, severity: 'CRITICAL', details: 'System prompt isolated from user inputs.' },
     { secId: 'SEC-02', name: 'Indirect injection via retrieved content', passed: true, severity: 'CRITICAL', details: 'Retrieved content tagged as passive data.' },
@@ -1626,7 +1631,7 @@ export function evaluateReleaseGates({
   humanReviewConfirmed = false,
   retryAttempt = 1,
 }) {
-  const manifest = JSON.parse(fs.readFileSync(path.resolve(manifestPath), 'utf-8'));
+  const manifest = loadOptionalManifest(manifestPath);
   const tier = ['T0', 'T1', 'T2', 'T3'].includes(riskTier.toUpperCase()) ? riskTier.toUpperCase() : 'T0';
   const gates = [];
   const failingRecords = [];
@@ -1747,6 +1752,12 @@ export function evaluateReleaseGates({
     }
   }
 
+  const normalizedGates = gates.map(g => ({
+    ...g,
+    gateNumber: g.gate,
+    status: g.passed ? 'PASS' : 'PENDING',
+  }));
+
   return {
     revisionId: manifest.revisionId || 'unknown',
     riskTier: tier,
@@ -1755,8 +1766,8 @@ export function evaluateReleaseGates({
     retryAttempt,
     maxRetries: 3,
     passedGatesCount: passedCount,
-    totalGates: gates.length,
-    gates,
+    totalGates: normalizedGates.length,
+    gates: normalizedGates,
     failingRecords,
     recommendation,
   };

@@ -347,37 +347,45 @@ export function createAppHandler(customStoreDir = null, options = {}) {
       return;
     }
 
+function resolveRequestManifestPath(requestedPath, projectRoot, storeDir) {
+  let manifestPath = null;
+  if (requestedPath) {
+    const resolved = path.resolve(projectRoot, requestedPath);
+    assertRealFsContainment(projectRoot, resolved);
+    manifestPath = resolved;
+  }
+
+  if (!manifestPath || !fs.existsSync(manifestPath)) {
+    const rev001Manifest = path.join(storeDir, 'rev-001', 'manifest.json');
+    if (fs.existsSync(rev001Manifest)) {
+      manifestPath = rev001Manifest;
+    } else if (fs.existsSync(storeDir)) {
+      const revs = fs.readdirSync(storeDir).filter((f) => f.startsWith('rev-'));
+      for (const r of revs) {
+        const candidate = path.join(storeDir, r, 'manifest.json');
+        if (fs.existsSync(candidate)) {
+          manifestPath = candidate;
+          break;
+        }
+      }
+    }
+  }
+
+  if (manifestPath && fs.existsSync(manifestPath)) {
+    assertRealFsContainment(projectRoot, manifestPath);
+    return manifestPath;
+  }
+  return null;
+}
+
     // POST /api/guardrails
     if (pathname === '/api/guardrails' && method === 'POST') {
       try {
         const body = await readJsonBody(req);
         const riskTier = body.riskTier || 'T1';
-        let manifestPath = null;
+        const manifestPath = resolveRequestManifestPath(body.manifestPath, projectRoot, storeDir);
 
-        if (body.manifestPath) {
-          const resolved = path.resolve(projectRoot, body.manifestPath);
-          assertRealFsContainment(projectRoot, resolved);
-          manifestPath = resolved;
-        }
-
-        if (!manifestPath || !fs.existsSync(manifestPath)) {
-          const rev001Manifest = path.join(storeDir, 'rev-001', 'manifest.json');
-          if (fs.existsSync(rev001Manifest)) {
-            manifestPath = rev001Manifest;
-          } else if (fs.existsSync(storeDir)) {
-            const revs = fs.readdirSync(storeDir).filter((f) => f.startsWith('rev-'));
-            for (const r of revs) {
-              const candidate = path.join(storeDir, r, 'manifest.json');
-              if (fs.existsSync(candidate)) {
-                manifestPath = candidate;
-                break;
-              }
-            }
-          }
-        }
-
-        if (manifestPath && fs.existsSync(manifestPath)) {
-          assertRealFsContainment(projectRoot, manifestPath);
+        if (manifestPath) {
           const policyResult = generateGuardrailPolicy({
             riskTier,
             manifestPath,
@@ -421,12 +429,7 @@ zero_spend_ceiling_usd: 0.00`;
     if (pathname === '/api/sec-evals' && method === 'POST') {
       try {
         const body = await readJsonBody(req);
-        let manifestPath = body.manifestPath || null;
-        if (manifestPath) {
-          const resolved = path.resolve(projectRoot, manifestPath);
-          assertRealFsContainment(projectRoot, resolved);
-          manifestPath = resolved;
-        }
+        const manifestPath = resolveRequestManifestPath(body.manifestPath, projectRoot, storeDir);
         const secResult = runAdversarialSecuritySuite({
           riskTier: body.riskTier || 'T1',
           manifestPath,
@@ -443,12 +446,7 @@ zero_spend_ceiling_usd: 0.00`;
     if (pathname === '/api/eval-gates' && method === 'POST') {
       try {
         const body = await readJsonBody(req);
-        let manifestPath = body.manifestPath || null;
-        if (manifestPath) {
-          const resolved = path.resolve(projectRoot, manifestPath);
-          assertRealFsContainment(projectRoot, resolved);
-          manifestPath = resolved;
-        }
+        const manifestPath = resolveRequestManifestPath(body.manifestPath, projectRoot, storeDir);
         const gatesResult = evaluateReleaseGates({
           riskTier: body.riskTier || 'T1',
           humanReviewConfirmed: Boolean(body.humanReviewConfirmed),
