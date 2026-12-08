@@ -1695,10 +1695,21 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#accessing-via-remote-zero-trust-tunnel" class="md-nav__link">
+  <a href="#accessing-via-remote-tunnel-open-ecosystem-access" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Accessing via Remote Zero-Trust Tunnel
+        Accessing via Remote Tunnel (Open Ecosystem Access)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#connecting-an-optional-ai-key-byok" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Connecting an Optional AI Key (BYOK)
       
     </span>
   </a>
@@ -1971,10 +1982,21 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#accessing-via-remote-zero-trust-tunnel" class="md-nav__link">
+  <a href="#accessing-via-remote-tunnel-open-ecosystem-access" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Accessing via Remote Zero-Trust Tunnel
+        Accessing via Remote Tunnel (Open Ecosystem Access)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#connecting-an-optional-ai-key-byok" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Connecting an Optional AI Key (BYOK)
       
     </span>
   </a>
@@ -2115,7 +2137,7 @@ Or via npm:
 </span></code></pre></div></p>
 <p>Then visit your local browser at:
 👉 <strong><a href="http://127.0.0.1:3000">http://127.0.0.1:3000</a></strong></p>
-<h3 id="accessing-via-remote-zero-trust-tunnel">Accessing via Remote Zero-Trust Tunnel<a class="headerlink" href="#accessing-via-remote-zero-trust-tunnel" title="Permanent link">&para;</a></h3>
+<h3 id="accessing-via-remote-tunnel-open-ecosystem-access">Accessing via Remote Tunnel (Open Ecosystem Access)<a class="headerlink" href="#accessing-via-remote-tunnel-open-ecosystem-access" title="Permanent link">&para;</a></h3>
 <p>When exposed remotely via Cloudflare Quick Tunnel:
 <div class="language-bash highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="c1"># Windows PowerShell</span>
 </span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>pwsh<span class="w"> </span>./scripts/deploy-remote.ps1
@@ -2123,8 +2145,10 @@ Or via npm:
 </span><span id="__span-2-4"><a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a><span class="c1"># Linux / macOS Bash</span>
 </span><span id="__span-2-5"><a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a>bash<span class="w"> </span>./scripts/deploy-remote.sh
 </span></code></pre></div>
-Supply your access token in the query string or authorization header:
-<code>https://&lt;your-tunnel-subdomain&gt;.trycloudflare.com/?token=&lt;your-access-token&gt;</code></p>
+Visit the printed public HTTPS URL directly—<strong>no login or access token is required</strong> to create agents:
+<code>https://&lt;your-tunnel-subdomain&gt;.trycloudflare.com</code></p>
+<h3 id="connecting-an-optional-ai-key-byok">Connecting an Optional AI Key (BYOK)<a class="headerlink" href="#connecting-an-optional-ai-key-byok" title="Permanent link">&para;</a></h3>
+<p>By default, the platform uses <strong>Built-in Free Local / Simulation</strong> (<code>$0.00</code>). Users can optionally click <strong>🔑 AI Brain: Free Local</strong> in the header to connect their own API key from <strong>Google Gemini</strong> (<code>aistudio.google.com/apikey</code>), <strong>Groq</strong> (<code>console.groq.com/keys</code>), <strong>OpenRouter</strong> (<code>openrouter.ai/keys</code>), <strong>OpenAI</strong>, or <strong>Anthropic</strong>. Keys (or <code>.env</code> snippets) are auto-detected via <code>POST /api/byok/verify</code>, masked, and stored strictly in the user's browser <code>localStorage</code> without server-side persistence.</p>
 <hr />
 <h2 id="3-step-by-step-operator-journey">3. Step-by-Step Operator Journey<a class="headerlink" href="#3-step-by-step-operator-journey" title="Permanent link">&para;</a></h2>
 <pre class="mermaid"><code>flowchart TD
@@ -2251,9 +2275,9 @@ Supply your access token in the query string or authorization header:
 </thead>
 <tbody>
 <tr>
-<td style="text-align: left;"><strong>HTTP 401 Unauthorized</strong></td>
-<td style="text-align: left;">Remote access token missing or mismatched</td>
-<td style="text-align: left;">Include <code>?token=&lt;ADF_ACCESS_TOKEN&gt;</code> in your browser URL or set <code>Authorization: Bearer &lt;token&gt;</code> in API requests.</td>
+<td style="text-align: left;"><strong>BYOK Key Invalid (400)</strong></td>
+<td style="text-align: left;">Pasted key shorter than 16 chars or malformed</td>
+<td style="text-align: left;">Paste the raw API key or <code>KEY=value</code> <code>.env</code> line from the provider portal linked in the <strong>🔑 AI Brain</strong> modal.</td>
 </tr>
 <tr>
 <td style="text-align: left;"><strong>HTTP 429 Rate Limited</strong></td>
