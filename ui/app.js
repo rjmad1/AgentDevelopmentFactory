@@ -625,10 +625,56 @@ function markStepCompleted(stepViewId) {
   });
 }
 
+const REQUIREMENTS_EMPTY_ROW_HTML = `
+  <tr id="requirementsEmptyRow" class="md-empty-state-row">
+    <td colspan="5" style="text-align: center; padding: 28px 16px; color: var(--md-sys-color-on-surface-variant);">
+      No rules ingested yet. Describe your assistant's goal above, attach reference documents, or add a custom rule to generate your behavioral contract.
+    </td>
+  </tr>
+`;
+
+function syncRequirementsEmptyState() {
+  const tbody = document.getElementById('requirementsTableBody');
+  if (!tbody) return;
+  const ruleRows = tbody.querySelectorAll('tr:not(.md-empty-state-row)');
+  const emptyRow = tbody.querySelector('#requirementsEmptyRow');
+  if (ruleRows.length === 0) {
+    if (!emptyRow) {
+      tbody.innerHTML = REQUIREMENTS_EMPTY_ROW_HTML;
+    }
+  } else if (emptyRow) {
+    emptyRow.remove();
+  }
+}
+
+function getIngestedRuleCount() {
+  const tbody = document.getElementById('requirementsTableBody');
+  return tbody ? tbody.querySelectorAll('tr:not(.md-empty-state-row)').length : 0;
+}
+
+function requireIngestedRequirements(actionLabel = 'run this action') {
+  const briefEl = document.getElementById('briefInput');
+  const briefText = briefEl ? briefEl.value.trim() : '';
+  const hasBrief = briefText.length >= 8;
+  const hasDocs = state.attachedDocuments.length > 0;
+  const hasRules = getIngestedRuleCount() > 0;
+  if (hasBrief || hasDocs || hasRules) {
+    return true;
+  }
+  showSnackbar(
+    `Please ingest at least one requirement before you ${actionLabel} (enter a goal of 8+ chars, attach a document, or add a rule).`,
+    '⚠️'
+  );
+  switchView('view-intake');
+  if (briefEl) briefEl.focus();
+  return false;
+}
+
 function updateRequirementCounters() {
   const tbody = document.getElementById('requirementsTableBody');
   if (!tbody) return;
-  const rows = tbody.querySelectorAll('tr');
+  syncRequirementsEmptyState();
+  const rows = tbody.querySelectorAll('tr:not(.md-empty-state-row)');
   let confirmed = 0;
   let proposed = 0;
 
@@ -787,7 +833,7 @@ function getExistingRuleSignatures() {
   const signatures = new Set();
   if (!tbody) return signatures;
 
-  tbody.querySelectorAll('tr').forEach((r) => {
+  tbody.querySelectorAll('tr:not(.md-empty-state-row)').forEach((r) => {
     const descEl = r.querySelector('td:nth-child(2)');
     if (descEl) {
       const fullText = descEl.textContent.trim();
@@ -801,7 +847,7 @@ function getExistingRuleSignatures() {
 function getNextRequirementId() {
   const tbody = document.getElementById('requirementsTableBody');
   if (!tbody) return 'REQ-01';
-  const rows = tbody.querySelectorAll('tr');
+  const rows = tbody.querySelectorAll('tr:not(.md-empty-state-row)');
   let maxId = 0;
   rows.forEach((r) => {
     const idEl = r.querySelector('code');
@@ -879,10 +925,19 @@ function generateContextualRules(isExplicitAction = false) {
   const briefInput = document.getElementById('briefInput');
   if (!tbody) return 0;
 
-  const text = (briefInput ? briefInput.value : '').toLowerCase();
+  const text = (briefInput ? briefInput.value : '').trim().toLowerCase();
+  const docs = state.attachedDocuments || [];
+  const existingRuleCount = getIngestedRuleCount();
+  if (text.length < 8 && docs.length === 0 && existingRuleCount === 0) {
+    if (isExplicitAction) {
+      showSnackbar('Please describe your goal (at least 8 characters), attach a document, or add a rule first.', '⚠️');
+      if (briefInput) briefInput.focus();
+    }
+    return 0;
+  }
+
   const existingSignatures = getExistingRuleSignatures();
   const platform = state.targetPlatform || 'antigravity';
-  const docs = state.attachedDocuments || [];
 
   const candidatePool = [];
 
@@ -959,6 +1014,8 @@ function generateContextualRules(isExplicitAction = false) {
       <td><small>${safeEvidence}</small></td>
       <td><button class="md-btn md-btn-text btn-toggle-req" type="button" style="padding: 0;">Toggle</button></td>
     `;
+    const emptyRow = tbody.querySelector('#requirementsEmptyRow');
+    if (emptyRow) emptyRow.remove();
     tbody.appendChild(tr);
     existingSignatures.add(normalizeRuleSignature(cand.text));
     existingSignatures.add(cand.text.toLowerCase().replace(/[^a-z0-9]/g, ''));
@@ -1142,6 +1199,9 @@ document.addEventListener('DOMContentLoaded', () => {
   // 3. Step Flow Buttons ("Next Step →" and "← Back")
   document.querySelectorAll('.btn-next-step').forEach((btn) => {
     btn.addEventListener('click', () => {
+      if (state.currentStep === 'view-intake' && !requireIngestedRequirements('proceed to Step 2')) {
+        return;
+      }
       const nextView = btn.getAttribute('data-next');
       if (nextView) {
         markStepCompleted(state.currentStep);
@@ -1406,7 +1466,8 @@ document.addEventListener('DOMContentLoaded', () => {
   const btnEstimate = document.getElementById('btnEstimateFeasibility');
   if (btnEstimate) {
     btnEstimate.addEventListener('click', async () => {
-      const text = briefInput.value.trim() || 'Default anomaly agent';
+      if (!requireIngestedRequirements('check budget & feasibility')) return;
+      const text = briefInput.value.trim() || `${getIngestedRuleCount()} ingested assistant rule(s)`;
       btnEstimate.textContent = '⏳ Checking...';
       const res = await callApi('/api/estimate', 'POST', { briefText: text, baseTokens: 1200 });
       btnEstimate.textContent = '💰 Check Budget ($0.00 Free)';
@@ -1473,8 +1534,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
       const status = newReqStatus ? newReqStatus.value : 'CONFIRMED';
       const tbody = document.getElementById('requirementsTableBody');
-      const count = tbody.children.length + 1;
-      const reqId = `REQ-0${count}`;
+      const emptyRow = tbody.querySelector('#requirementsEmptyRow');
+      if (emptyRow) emptyRow.remove();
+      const reqId = getNextRequirementId();
 
       const tr = document.createElement('tr');
       const isConfirmed = status === 'CONFIRMED';
@@ -1609,6 +1671,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const btnVerifyRail = document.getElementById('btnVerifyGuardrail');
   if (btnVerifyRail) {
     btnVerifyRail.addEventListener('click', async () => {
+      if (!requireIngestedRequirements('test guardrails')) return;
       const text = inputTest ? inputTest.value : '';
       btnVerifyRail.textContent = '🛡️ Testing...';
       let payload = { text };
@@ -1656,6 +1719,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   if (btnRunAdversarial) {
     btnRunAdversarial.addEventListener('click', async () => {
+      if (!requireIngestedRequirements('run the anti-hacking test')) return;
       btnRunAdversarial.textContent = '🛡️ Running 10 Attacks...';
       btnRunAdversarial.disabled = true;
 
@@ -1767,13 +1831,17 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   if (btnEvaluateGates) {
-    btnEvaluateGates.addEventListener('click', checkGates);
+    btnEvaluateGates.addEventListener('click', () => {
+      if (!requireIngestedRequirements('check release gates')) return;
+      checkGates();
+    });
   }
 
   // 15b. Step 4: Single Master Pre-Flight Verification Action
   const btnRunFullVerification = document.getElementById('btnRunFullVerification');
   if (btnRunFullVerification) {
     btnRunFullVerification.addEventListener('click', async () => {
+      if (!requireIngestedRequirements('run pre-flight verification')) return;
       // If already verified and showing signoff, open the HITL modal directly
       if (btnRunFullVerification.getAttribute('data-ready-signoff') === 'true') {
         const hitlModalEl = document.getElementById('hitlModal');
@@ -1913,6 +1981,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const btnLaunchProduction = document.getElementById('btnLaunchProduction');
   if (btnLaunchProduction) {
     btnLaunchProduction.addEventListener('click', async () => {
+      if (!requireIngestedRequirements('approve and download your agent pack')) return;
       if (!state.humanApproved && state.currentTier !== 'T0') {
         if (hitlModal) hitlModal.classList.add('open');
         showSnackbar('Please grant your operator signoff before downloading the final pack.', '✋');
@@ -1932,6 +2001,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const btnRunJudge = document.getElementById('btnRunJudgeEval');
   if (btnRunJudge) {
     btnRunJudge.addEventListener('click', async () => {
+      if (!requireIngestedRequirements('run the quality audit')) return;
       btnRunJudge.textContent = '⏳ Running Audit...';
       btnRunJudge.disabled = true;
 
@@ -2224,12 +2294,11 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // 1-Click Express Build & Download Entire Agent Pack (.zip)
   async function buildAndDownloadAgentPack(triggerBtn, resultBoxEl) {
-    const promptText = (briefInput && briefInput.value ? briefInput.value : '').trim();
-    if (promptText.length < 8) {
-      showSnackbar('Please describe what you want your assistant to do first (at least 8 characters).', '⚠️');
-      if (briefInput) briefInput.focus();
-      return;
-    }
+    if (!requireIngestedRequirements('build and download an agent pack')) return;
+    const rawPrompt = (briefInput && briefInput.value ? briefInput.value : '').trim();
+    const promptText = rawPrompt.length >= 8
+      ? rawPrompt
+      : `Agent created from ${getIngestedRuleCount()} ingested rule(s) and ${state.attachedDocuments.length} document(s)`;
     const origText = triggerBtn ? triggerBtn.textContent : '';
     if (triggerBtn) {
       triggerBtn.disabled = true;
@@ -2323,6 +2392,12 @@ document.addEventListener('DOMContentLoaded', () => {
     if (typeof renderAttachedDocsList === 'function') {
       renderAttachedDocsList();
     }
+
+    const reqTbody = document.getElementById('requirementsTableBody');
+    if (reqTbody) {
+      reqTbody.innerHTML = REQUIREMENTS_EMPTY_ROW_HTML;
+    }
+    updateRequirementCounters();
 
     const gBox8 = document.getElementById('gateBox8');
     const gBadge8 = document.getElementById('gate8Badge');

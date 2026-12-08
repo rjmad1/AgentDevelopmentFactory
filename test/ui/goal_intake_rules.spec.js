@@ -59,55 +59,63 @@ test.describe('Goal Definition, Document Upload & Deduplicated Rules Engine', ()
     await expect(docBadge).toContainText('0 Documents Attached');
   });
 
-  test('AI Assistant Goal blur triggers dynamic rule update without duplicates', async ({ page }) => {
+  test('AI Assistant Goal blur triggers dynamic rule update from empty state without duplicates', async ({ page }) => {
     await page.goto('/');
     const briefInput = page.locator('#briefInput');
     const tbody = page.locator('#requirementsTableBody');
 
-    const initialRowsCount = await tbody.locator('tr').count();
-    expect(initialRowsCount).toBeGreaterThan(0);
+    await expect(page.locator('#requirementsEmptyRow')).toBeVisible();
+    await expect(page.locator('#reqStatusCount')).toContainText('0 Confirmed • 0 Proposed');
+    expect(await tbody.locator('tr:not(.md-empty-state-row)').count()).toBe(0);
 
     // Enter a financial reconciler goal and blur the input
     await briefInput.fill('Build a financial ledger reconciliation agent to verify double spend and balances');
     await briefInput.blur();
 
-    // Verify rows increased
-    await expect.poll(async () => await tbody.locator('tr').count()).toBeGreaterThan(initialRowsCount);
+    // Verify rows populated and empty state removed
+    await expect.poll(async () => await tbody.locator('tr:not(.md-empty-state-row)').count()).toBeGreaterThan(0);
+    await expect(page.locator('#requirementsEmptyRow')).toHaveCount(0);
 
     // Verify all rule descriptions are unique (NO DUPLICATES)
-    const ruleTexts = await tbody.locator('tr td:nth-child(2)').allTextContents();
+    const ruleTexts = await tbody.locator('tr:not(.md-empty-state-row) td:nth-child(2)').allTextContents();
     const uniqueTexts = new Set(ruleTexts.map((t) => t.trim().toLowerCase()));
     expect(uniqueTexts.size).toBe(ruleTexts.length);
 
     // Verify rule IDs are unique
-    const ruleIds = await tbody.locator('tr td:nth-child(1) code').allTextContents();
+    const ruleIds = await tbody.locator('tr:not(.md-empty-state-row) td:nth-child(1) code').allTextContents();
     const uniqueIds = new Set(ruleIds);
     expect(uniqueIds.size).toBe(ruleIds.length);
   });
 
-  test('clicking Generate Rules & Contracts action adds non-duplicate rules', async ({ page }) => {
+  test('clicking Generate Rules & Contracts blocks when empty and adds non-duplicate rules after goal input', async ({ page }) => {
     await page.goto('/');
     const btnGenerate = page.locator('#btnGenerateMoreRules');
     await expect(btnGenerate).toBeVisible();
 
     const tbody = page.locator('#requirementsTableBody');
-    const initialCount = await tbody.locator('tr').count();
+    await expect(page.locator('#requirementsEmptyRow')).toBeVisible();
 
-    // Click explicit action
+    // Clicking with no ingested requirement must block and keep empty state
+    await btnGenerate.click();
+    await expect(page.locator('#requirementsEmptyRow')).toBeVisible();
+    await expect(page.locator('#appSnackbar')).toContainText('Please describe your goal');
+
+    // Provide a goal, then click explicit action
+    await page.locator('#briefInput').fill('Build a log parser assistant for server access monitoring');
     await btnGenerate.click();
 
     // Rows count should increase
-    const newCount = await tbody.locator('tr').count();
-    expect(newCount).toBeGreaterThan(initialCount);
+    const newCount = await tbody.locator('tr:not(.md-empty-state-row)').count();
+    expect(newCount).toBeGreaterThan(0);
 
     // Verify zero duplicates
-    const ruleTexts = await tbody.locator('tr td:nth-child(2)').allTextContents();
+    const ruleTexts = await tbody.locator('tr:not(.md-empty-state-row) td:nth-child(2)').allTextContents();
     const uniqueTexts = new Set(ruleTexts.map((t) => t.trim().toLowerCase()));
     expect(uniqueTexts.size).toBe(ruleTexts.length);
 
     // Clicking again should not create duplicate rules
     await btnGenerate.click();
-    const finalRuleTexts = await tbody.locator('tr td:nth-child(2)').allTextContents();
+    const finalRuleTexts = await tbody.locator('tr:not(.md-empty-state-row) td:nth-child(2)').allTextContents();
     const finalUniqueTexts = new Set(finalRuleTexts.map((t) => t.trim().toLowerCase()));
     expect(finalUniqueTexts.size).toBe(finalRuleTexts.length);
   });

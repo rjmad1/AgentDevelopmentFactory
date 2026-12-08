@@ -24,18 +24,25 @@ test.describe('1-Primary-Action Workflow Simplification', () => {
     await expect(budgetChip).toContainText('Within Free Budget');
 
     // Verify requirements table is populated with contracts
-    const rows = page.locator('#requirementsTableBody tr');
+    const rows = page.locator('#requirementsTableBody tr:not(.md-empty-state-row)');
     await expect.poll(async () => await rows.count()).toBeGreaterThan(0);
   });
 
-  test('Step 4: Unified pre-flight verification runs gates, red team, and judge in one click', async ({ page }) => {
+  test('Step 4: Unified pre-flight verification blocks without requirements, then runs gates, red team, and judge', async ({ page }) => {
     await page.locator('.md-nav-item[data-view="view-evals"]').click();
 
     const verifyBtn = page.locator('#btnRunFullVerification');
     await expect(verifyBtn).toBeVisible();
     await expect(verifyBtn).toHaveText(/Run Complete Pre-Flight Verification/i);
 
-    // Click unified verification
+    // Clicking without ingested requirements must block and return to Step 1
+    await verifyBtn.click();
+    await expect(page.locator('#view-intake')).toHaveClass(/active/);
+    await expect(page.locator('#appSnackbar')).toContainText('ingest at least one requirement');
+
+    // Ingest a requirement, then navigate back to Step 4 and run verification
+    await page.locator('#briefInput').fill('Build a domain agnostic knowledge document assistant for policy manuals');
+    await page.locator('.md-nav-item[data-view="view-evals"]').click();
     await verifyBtn.click();
 
     // Verify button transforms to signoff action once complete and modal opens for Gate 8
@@ -90,6 +97,8 @@ test.describe('1-Primary-Action Workflow Simplification', () => {
 
     await expect(page.locator('#view-intake')).toHaveClass(/active/);
     await expect(page.locator('#briefInput')).toHaveValue('');
+    await expect(page.locator('#requirementsEmptyRow')).toBeVisible();
+    await expect(page.locator('#reqStatusCount')).toContainText('0 Confirmed • 0 Proposed');
     const storageCheck = await page.evaluate(() => ({
       wizard: localStorage.getItem('adf_wizard_state'),
       byok: localStorage.getItem('adf_byok_config'),

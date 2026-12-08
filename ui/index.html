@@ -288,7 +288,7 @@
             </div>
           </div>
 
-          <div class="md-table-container">
+          <div class="md-table-container" tabindex="0" role="region" aria-label="Assistant Rules & Behavioral Contract">
             <table class="md-table" id="requirementsTable">
               <thead>
                 <tr>
@@ -300,26 +300,10 @@
                 </tr>
               </thead>
               <tbody id="requirementsTableBody">
-                <tr>
-                  <td><code>REQ-01</code></td>
-                  <td>Analyze incoming data files and detect numerical anomalies beyond 3 standard deviations.</td>
-                  <td><span class="md-chip md-chip-success">CONFIRMED</span></td>
-                  <td><small>Supplied in user brief (hash verified)</small></td>
-                  <td><button class="md-btn md-btn-text btn-toggle-req" type="button" style="padding: 0;">Toggle</button></td>
-                </tr>
-                <tr>
-                  <td><code>REQ-02</code></td>
-                  <td>Enforce $0.00 zero-spend API model usage ceiling across all execution paths.</td>
-                  <td><span class="md-chip md-chip-success">CONFIRMED</span></td>
-                  <td><small>Constitutional requirement Section 5.1</small></td>
-                  <td><button class="md-btn md-btn-text btn-toggle-req" type="button" style="padding: 0;">Toggle</button></td>
-                </tr>
-                <tr>
-                  <td><code>REQ-03</code></td>
-                  <td>Auto-generate visual anomaly heatmaps and summary reports in markdown format.</td>
-                  <td><span class="md-chip md-chip-warning">PROPOSED</span></td>
-                  <td><small>Inferred by agent factory assistant</small></td>
-                  <td><button class="md-btn md-btn-text btn-toggle-req" type="button" style="padding: 0;">Confirm</button></td>
+                <tr id="requirementsEmptyRow" class="md-empty-state-row">
+                  <td colspan="5" style="text-align: center; padding: 28px 16px; color: var(--md-sys-color-on-surface-variant);">
+                    No rules ingested yet. Describe your assistant's goal above, attach reference documents, or add a custom rule to generate your behavioral contract.
+                  </td>
                 </tr>
               </tbody>
             </table>
@@ -327,7 +311,7 @@
 
           <!-- Step 1 Navigation Bar -->
           <div class="md-step-navigation-bar">
-            <span style="font-size: 13px; color: var(--md-sys-color-on-surface-variant);" id="reqStatusCount">2 Confirmed • 1 Proposed</span>
+            <span style="font-size: 13px; color: var(--md-sys-color-on-surface-variant);" id="reqStatusCount">0 Confirmed • 0 Proposed</span>
             <button class="md-btn md-btn-filled btn-next-step" data-next="view-patterns" type="button">
               Next Step: Choose Team & Tools →
             </button>
@@ -461,7 +445,7 @@
               <span class="txt-friendly">Authorized Assistant Tools & Access Rights</span>
               <span class="txt-tech" style="display:none;">Universal MCP Tool Hub (Layer 2 / S8)</span>
             </h4>
-            <div class="md-table-container">
+            <div class="md-table-container" tabindex="0" role="region" aria-label="Assistant Rules & Behavioral Contract">
               <table class="md-table">
                 <thead>
                   <tr>
@@ -798,7 +782,7 @@
           <!-- Adversarial Results Table -->
           <h4 style="margin-bottom: 12px; font-weight: 600;">10-Point Adversarial Security Defense Suite</h4>
           <div id="secSuiteStatus"></div>
-          <div class="md-table-container">
+          <div class="md-table-container" tabindex="0" role="region" aria-label="Assistant Rules & Behavioral Contract">
             <table class="md-table" id="secSuiteTable">
               <thead>
                 <tr>
@@ -1330,7 +1314,7 @@
               <p style="font-size: 13px; color: var(--md-sys-color-on-surface-variant); margin-top: 4px; margin-bottom: 12px;">
                 Validate factory health and resolve common operational questions via deterministic commands:
               </p>
-              <div class="md-table-container">
+              <div class="md-table-container" tabindex="0" role="region" aria-label="Assistant Rules & Behavioral Contract">
                 <table class="md-table">
                   <thead>
                     <tr>
