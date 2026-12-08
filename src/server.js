@@ -840,7 +840,7 @@ zero_spend_ceiling_usd: 0.00`;
       }
       try {
         const releasesRoot = path.resolve(__dirname, '..', 'releases');
-        const targetZip = assertRealFsContainment(releasesRoot, bundle);
+        const targetZip = assertRealFsContainment(releasesRoot, path.join(releasesRoot, bundle));
         if (!fs.existsSync(targetZip)) {
           sendJson(res, 404, { error: 'Requested agent pack bundle not found.' });
           return;
