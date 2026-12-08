@@ -60,13 +60,13 @@
         <div class="md-nav-indicator" aria-hidden="true">🛡️</div>
         <span class="md-nav-label">3. Safety & Privacy</span>
       </button>
-      <button class="md-nav-item" data-view="view-evals" title="Step 4: Quality & Launch">
-        <div class="md-nav-indicator" aria-hidden="true">🚀</div>
-        <span class="md-nav-label">4. Review & Launch</span>
+      <button class="md-nav-item" data-view="view-evals" title="Step 4: Check & Download Pack">
+        <div class="md-nav-indicator" aria-hidden="true">📦</div>
+        <span class="md-nav-label">4. Check &amp; Download</span>
       </button>
-      <button class="md-nav-item" data-view="view-ops" title="Step 5: Live Console & Diagnostics">
+      <button class="md-nav-item" data-view="view-ops" title="Internal Factory Diagnostics">
         <div class="md-nav-indicator" aria-hidden="true">🩺</div>
-        <span class="md-nav-label">5. Live Console</span>
+        <span class="md-nav-label">Diagnostics</span>
       </button>
       <button class="md-nav-item" data-view="view-docs" title="Documentation & Multi-Industry Agent Library">
         <div class="md-nav-indicator" aria-hidden="true">📚</div>
@@ -99,14 +99,9 @@
           <span class="md-step-label">4. Check &amp; Download</span>
         </button>
         <div class="md-step-divider"></div>
-        <button class="md-step-item" data-step="view-ops" type="button">
-          <div class="md-step-circle" aria-hidden="true">5</div>
-          <span class="md-step-label">5. Live Console</span>
-        </button>
-        <div class="md-step-divider"></div>
         <button class="md-step-item" data-step="view-docs" type="button">
-          <div class="md-step-circle" aria-hidden="true">6</div>
-          <span class="md-step-label">6. Guide & Docs</span>
+          <div class="md-step-circle" aria-hidden="true">5</div>
+          <span class="md-step-label">5. Guide &amp; Docs</span>
         </button>
       </div>
 
@@ -888,23 +883,24 @@
             </table>
           </div>
 
-          <!-- Official Launch Callout Banner -->
+          <!-- Official Pack Finalization & Download Banner (Factory Scope Boundary) -->
           <div style="margin-top: 24px; padding: 20px; background: var(--md-sys-color-primary-container); border-radius: 12px; border: 1px solid var(--md-sys-color-primary); display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px;">
             <div>
-              <h3 style="margin: 0 0 6px 0; color: var(--md-sys-color-on-primary-container); font-size: 18px;">Ready to Deploy Your AI Assistant</h3>
+              <h3 style="margin: 0 0 6px 0; color: var(--md-sys-color-on-primary-container); font-size: 18px;">Your Complete Agent Creation Pack is Ready</h3>
               <p style="margin: 0; font-size: 13px; color: var(--md-sys-color-on-primary-container); opacity: 0.9;">
-                All safety, feasibility, and quality rubrics are verified. Click to approve and launch into the live console.
+                Factory scope ends here: download your complete, portable <code>.zip</code> pack (code, tests, guardrails &amp; docs) to run in any environment.
               </p>
             </div>
             <div style="display: flex; gap: 10px; flex-wrap: wrap;">
               <button id="btnDownloadPackView4" class="md-btn md-btn-tonal" style="font-size: 14px; padding: 12px 18px; font-weight: 600;" type="button">
-                📦 Download Entire Pack (.zip)
+                📦 Quick Download (.zip)
               </button>
               <button id="btnLaunchProduction" class="md-btn md-btn-filled" style="font-size: 14px; padding: 12px 22px; font-weight: 700;" type="button">
-                🚀 Approve &amp; Launch Assistant
+                ✅ Approve &amp; Download Final Pack (.zip)
               </button>
             </div>
           </div>
+          <div id="view4PackResult" style="display: none; margin-top: 12px; padding: 14px 16px; border-radius: 10px; background: var(--adf-color-surface-subtle, #f7f6f3); border: 1px solid var(--md-sys-color-success, #146c2e);"></div>
         </div><!-- end of evalTabReleaseGates -->
 
         <!-- Tab 2: Anti-Hacking Red Team -->
@@ -1562,7 +1558,7 @@
 
       <div class="md-modal-actions">
         <button id="btnCancelHitl" class="md-btn md-btn-text" type="button">Cancel</button>
-        <button id="btnConfirmHitl" class="md-btn md-btn-filled" type="button">Grant Approval & Launch</button>
+        <button id="btnConfirmHitl" class="md-btn md-btn-filled" type="button">Grant Approval &amp; Download Pack</button>
       </div>
     </div>
   </div>

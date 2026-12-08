@@ -1912,10 +1912,10 @@ document.addEventListener('DOMContentLoaded', () => {
   // 17. Launch Assistant Button ("Approve & Launch Assistant into Production")
   const btnLaunchProduction = document.getElementById('btnLaunchProduction');
   if (btnLaunchProduction) {
-    btnLaunchProduction.addEventListener('click', () => {
+    btnLaunchProduction.addEventListener('click', async () => {
       if (!state.humanApproved && state.currentTier !== 'T0') {
         if (hitlModal) hitlModal.classList.add('open');
-        showSnackbar('Please grant your operator signoff before launching.', '✋');
+        showSnackbar('Please grant your operator signoff before downloading the final pack.', '✋');
         return;
       }
 
@@ -1923,10 +1923,8 @@ document.addEventListener('DOMContentLoaded', () => {
       markStepCompleted('view-patterns');
       markStepCompleted('view-guardrails');
       markStepCompleted('view-evals');
-      markStepCompleted('view-ops');
 
-      switchView('view-ops');
-      showSnackbar('🚀 Assistant officially launched! Live monitoring active in console.', '🎉', 'VIEW', null, 6000);
+      await buildAndDownloadAgentPack(btnLaunchProduction, document.getElementById('view4PackResult'));
     });
   }
 

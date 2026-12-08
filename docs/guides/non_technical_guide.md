@@ -32,9 +32,7 @@ Normally, building an AI assistant requires a developer to write custom code, co
 When you open the web app, make sure the toggle in the top-right bar is set to **🌟 Simple Guide** (it is on by default). This hides engineering details and shows only plain-English controls.
 
 ```
-[ 1. Define Goal ] ──▶ [ 2. Team & Tools ] ──▶ [ 3. Safety & Privacy ] ──▶ [ 4. Review & Launch ] ──▶ [ 5. Live Console ]
-                                                                                                                  │
-                                       (Optional shortcut: start from 6. User Guide & Docs ───────────────────────┘)
+[ 1. Define Goal ] ──▶ [ 2. Team & Tools ] ──▶ [ 3. Safety & Privacy ] ──▶ [ 4. Check & Download ] ──▶ [ 5. Guide & Docs ]
 ```
 
 ### Fast-Track Option A: Connect Your Own AI Key (Optional BYOK — 30 Seconds)
@@ -116,26 +114,23 @@ When your boundaries look right, click **Next Step: Quality Audit & Launch →**
 
 ---
 
-### Step 4: Quality Review & Personal Sign-Off (`4. Review & Launch`)
+### Step 4: Quality Review, Sign-Off & Pack Download (`4. Check & Download`)
 
-Before your assistant is allowed to run, verify that it is safe and accurate:
+Before downloading your agent creation pack, verify that it is safe and accurate:
 
 1. Click the single main button: **🚀 Run Complete Pre-Flight Verification**.
    - The platform automatically runs all **9 Readiness Gates**, **10 Safety & Anti-Hacking Tests**, and an **Independent Quality Audit** in one pass.
 2. When checks pass, the button updates to **✍️ Personal Approval Signoff (Gate 8)**.
-3. Click it, enter your name/role in the pop-up window, and click **Grant Approval & Launch**.
+3. Click it, enter your name/role in the pop-up window, and click **Grant Approval & Download Pack**.
+4. The factory scope ends here: download your complete, portable **`.zip` Agent Creation Pack** (containing specifications, code, tests, guardrails, and documentation) via **✅ Approve & Download Final Pack (.zip)** or **📦 Quick Download (.zip)** to run in any environment.
 
-> **Why is personal sign-off required?** Automated tests check technical safety, but **only a human** should authorize an assistant to take action on your behalf.
+> **Why is personal sign-off required?** Automated tests check technical safety, but **only a human** should authorize and sign off on the final agent pack before it is exported.
 
 ---
 
-### Step 5: Monitor & Refresh (`5. Live Console`)
+### Internal Factory Diagnostics (Optional / Engineering Only)
 
-Once launched, the **Live Console** gives you a single dashboard to see that everything is healthy:
-
-- **Green Health Indicators:** Confirm the assistant and its local services are running smoothly.
-- **One-Click Refresh:** Click **🔄 Refresh All Diagnostics** anytime to update system health, workload status, and recent activity logs together.
-- *(Note: The **🧪 Advanced SRE Diagnostic Simulators** section at the bottom is for IT/operations testing—you do not need to touch it during normal use.)*
+If an engineer needs to inspect the local factory server itself, the **Diagnostics** view in the left navigation rail displays local health indicators, workload status, and diagnostic simulators. End-users building an agent pack do not need to visit Diagnostics—your workflow finishes cleanly at **Step 4: Check & Download**.
 
 ---
 
@@ -164,4 +159,4 @@ No. Using **🌟 Simple Guide** mode and the **Multi-Industry Blueprints**, you 
 No. The platform enforces a **\$0.00 spend ceiling** and is designed to run locally without sending private documents to paid cloud APIs.
 
 **What if I make a mistake while setting up rules?**  
-Nothing goes live until you pass Step 4 and complete the **Personal Approval Signoff**. You can return to Step 1 at any time, adjust rules, or click **Create Another Assistant** in Step 5 to start fresh.
+Nothing is finalized until you pass Step 4 and complete the **Personal Approval Signoff**. You can return to Step 1 at any time, adjust rules, or click **Create Another Assistant** to start fresh.
