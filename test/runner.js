@@ -1343,6 +1343,12 @@ export function executeFullSuite(runLabel) {
           const optionsRes = await req(s.url + '/api/health', 'OPTIONS');
           if (optionsRes.status !== 204) throw new Error('Expected 204 on OPTIONS preflight, got ' + optionsRes.status);
 
+          const dlBad = await req(s.url + '/api/workbench/download?bundle=../secret.txt', 'GET');
+          if (dlBad.status !== 400) throw new Error('Expected 400 on invalid bundle filename, got ' + dlBad.status);
+
+          const packBad = await req(s.url + '/api/workbench/build-pack', 'POST', JSON.stringify({ prompt: 'hi' }));
+          if (packBad.status !== 400) throw new Error('Expected 400 on short build-pack prompt, got ' + packBad.status);
+
           // 3. Direct JS module unit checks (GAP-18)
           const { pathToFileURL } = await import('node:url');
           const rootDir = process.cwd();

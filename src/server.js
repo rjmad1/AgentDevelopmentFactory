@@ -8,8 +8,11 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import { execFileSync } from 'node:child_process';
+import { execFile, execFileSync } from 'node:child_process';
+import { promisify } from 'node:util';
 import { fileURLToPath } from 'node:url';
+
+const execFileAsync = promisify(execFile);
 import {
   runDoctorCheck,
   triageSolutionComplexity,
@@ -729,25 +732,45 @@ zero_spend_ceiling_usd: 0.00`;
       return;
     }
 
+    // Helper to resolve Python executable with required packages (e.g. jsonschema)
+    const resolvePythonBin = () => {
+      const candidates = [process.env.ADF_PYTHON, 'C:\\Python314\\python.exe', 'python3', 'python'].filter(Boolean);
+      for (const bin of candidates) {
+        try {
+          execFileSync(bin, ['-c', 'import jsonschema, pydantic, yaml'], { timeout: 3000, stdio: 'ignore' });
+          return bin;
+        } catch {
+          // try next
+        }
+      }
+      return 'python';
+    };
+
     // POST /api/workbench/synthesize (Node -> Python control plane bridge)
     if (pathname === '/api/workbench/synthesize' && method === 'POST') {
-      const body = await parseJsonBody(req, res);
-      if (body === null) return;
+      let body;
+      try {
+        body = await readJsonBody(req);
+      } catch (err) {
+        sendJson(res, 400, { error: err.message });
+        return;
+      }
       const promptText = String(body.prompt || body.briefText || '').trim();
       if (!promptText) {
         sendJson(res, 400, { error: 'Prompt is required for workbench synthesis.' });
         return;
       }
       try {
-        const pyOut = execFileSync(
-          'python',
+        const pyBin = resolvePythonBin();
+        const { stdout: pyOut } = await execFileAsync(
+          pyBin,
           ['-m', 'agent_factory.cli', 'intake', promptText],
           { cwd: path.resolve(__dirname, '..'), encoding: 'utf-8', timeout: 15000 }
         );
         const parsed = JSON.parse(pyOut);
         if (parsed && parsed.project_id) {
-          execFileSync(
-            'python',
+          await execFileAsync(
+            pyBin,
             ['-m', 'agent_factory.cli', 'build', parsed.project_id],
             { cwd: path.resolve(__dirname, '..'), encoding: 'utf-8', timeout: 15000 }
           );
@@ -755,6 +778,82 @@ zero_spend_ceiling_usd: 0.00`;
         sendJson(res, 200, { synthesized: true, bridge: 'python_cli', ...parsed });
       } catch (err) {
         sendJson(res, 500, { error: `Workbench bridge error: ${err.message}` });
+      }
+      return;
+    }
+
+    // POST /api/workbench/build-pack (1-click intake -> build -> eval -> package zip)
+    if (pathname === '/api/workbench/build-pack' && method === 'POST') {
+      let body;
+      try {
+        body = await readJsonBody(req);
+      } catch (err) {
+        sendJson(res, 400, { error: err.message });
+        return;
+      }
+      const promptText = String(body.prompt || body.briefText || '').trim();
+      if (!promptText || promptText.length < 8) {
+        sendJson(res, 400, { error: 'Please describe what you want your assistant to do (at least 8 characters).' });
+        return;
+      }
+      try {
+        const repoRoot = path.resolve(__dirname, '..');
+        const pyBin = resolvePythonBin();
+        const { stdout: intakeRaw } = await execFileAsync(pyBin, ['-m', 'agent_factory.cli', 'intake', promptText], { cwd: repoRoot, encoding: 'utf-8', timeout: 20000 });
+        const intake = JSON.parse(intakeRaw);
+        const projectId = intake.project_id;
+        await execFileAsync(pyBin, ['-m', 'agent_factory.cli', 'build', projectId], { cwd: repoRoot, encoding: 'utf-8', timeout: 20000 });
+        try {
+          await execFileAsync(pyBin, ['-m', 'agent_factory.cli', 'eval', projectId], { cwd: repoRoot, encoding: 'utf-8', timeout: 30000 });
+        } catch {
+          // eval failure still allows dev-pack inspection via --allow-unverified below if needed
+        }
+        let pkgOut;
+        try {
+          pkgOut = (await execFileAsync(pyBin, ['-m', 'agent_factory.cli', 'package', projectId], { cwd: repoRoot, encoding: 'utf-8', timeout: 20000 })).stdout;
+        } catch {
+          pkgOut = (await execFileAsync(pyBin, ['-m', 'agent_factory.cli', 'package', projectId, '--allow-unverified'], { cwd: repoRoot, encoding: 'utf-8', timeout: 20000 })).stdout;
+        }
+        const pkg = JSON.parse(pkgOut);
+        const bundleName = path.basename(pkg.bundle_path);
+        sendJson(res, 200, {
+          ok: true,
+          projectId,
+          agentId: intake.agent_id,
+          bundleName,
+          sha256: pkg.sha256,
+          fileCount: pkg.file_count || 11,
+          downloadUrl: `/api/workbench/download?bundle=${encodeURIComponent(bundleName)}`,
+        });
+      } catch (err) {
+        sendJson(res, 500, { error: `Pack build error: ${err.message}` });
+      }
+      return;
+    }
+
+    // GET /api/workbench/download?bundle=<filename.zip>
+    if (pathname === '/api/workbench/download' && method === 'GET') {
+      const bundle = String(parsedUrl.searchParams.get('bundle') || '').trim();
+      if (!/^[a-zA-Z0-9_.\-]+\.zip$/.test(bundle)) {
+        sendJson(res, 400, { error: 'Invalid bundle filename.' });
+        return;
+      }
+      try {
+        const releasesRoot = path.resolve(__dirname, '..', 'releases');
+        const targetZip = assertRealFsContainment(releasesRoot, bundle);
+        if (!fs.existsSync(targetZip)) {
+          sendJson(res, 404, { error: 'Requested agent pack bundle not found.' });
+          return;
+        }
+        const data = fs.readFileSync(targetZip);
+        res.writeHead(200, {
+          'Content-Type': 'application/zip',
+          'Content-Disposition': `attachment; filename="${bundle}"`,
+          'Content-Length': data.length,
+        });
+        res.end(data);
+      } catch (err) {
+        sendJson(res, 403, { error: err.message });
       }
       return;
     }

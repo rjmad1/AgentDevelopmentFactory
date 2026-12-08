@@ -62,4 +62,17 @@ test.describe('1-Primary-Action Workflow Simplification', () => {
     await expect(snackbar).toHaveClass(/show/);
     await expect(snackbar).toContainText('All live diagnostics and telemetry refreshed');
   });
+
+  test('Express 1-Click Build & Download Pack (.zip) renders download link cleanly', async ({ page }) => {
+    await page.locator('#briefInput').fill('Build a domain agnostic knowledge document assistant for policy manuals');
+    const expressBtn = page.locator('#btnExpressBuildDownload');
+    await expect(expressBtn).toBeVisible();
+    await expressBtn.click();
+
+    const resultBox = page.locator('#expressPackResult');
+    await expect(resultBox).toBeVisible({ timeout: 25000 });
+    const dlLink = page.locator('#expressPackDownloadLink');
+    await expect(dlLink).toBeVisible();
+    await expect(dlLink).toHaveAttribute('href', /\/api\/workbench\/download\?bundle=.*\.zip/);
+  });
 });

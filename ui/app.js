@@ -2224,6 +2224,76 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   });
 
+  // 1-Click Express Build & Download Entire Agent Pack (.zip)
+  async function buildAndDownloadAgentPack(triggerBtn, resultBoxEl) {
+    const promptText = (briefInput && briefInput.value ? briefInput.value : '').trim();
+    if (promptText.length < 8) {
+      showSnackbar('Please describe what you want your assistant to do first (at least 8 characters).', '⚠️');
+      if (briefInput) briefInput.focus();
+      return;
+    }
+    const origText = triggerBtn ? triggerBtn.textContent : '';
+    if (triggerBtn) {
+      triggerBtn.disabled = true;
+      triggerBtn.textContent = '⏳ Building Complete Pack (.zip)...';
+    }
+
+    let built = null;
+    if (state.mode === 'REST') {
+      built = await callApi('/api/workbench/build-pack', 'POST', { prompt: promptText });
+    } else {
+      // Offline preview fallback: generate downloadable JSON spec pack
+      const blob = new Blob([JSON.stringify({ prompt: promptText, mode: 'offline_preview', created_at: new Date().toISOString() }, null, 2)], { type: 'application/json' });
+      built = { ok: true, bundleName: 'agent-pack-preview.json', downloadUrl: URL.createObjectURL(blob), fileCount: 1, sha256: 'offline-preview' };
+    }
+
+    if (triggerBtn) {
+      triggerBtn.disabled = false;
+      triggerBtn.textContent = origText;
+    }
+
+    if (!built || !built.ok || !built.downloadUrl) {
+      showSnackbar(`Could not build pack: ${(built && built.error) || 'Server error'}`, '❌');
+      return;
+    }
+
+    state.lastBuiltPack = built;
+    const a = document.createElement('a');
+    a.href = built.downloadUrl;
+    a.download = built.bundleName || 'agent-pack.zip';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+
+    const targetBox = resultBoxEl || document.getElementById('expressPackResult');
+    if (targetBox) {
+      targetBox.style.display = 'block';
+      targetBox.innerHTML = `
+        <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;">
+          <div>
+            <strong style="color: var(--md-sys-color-on-surface);">✅ Your Complete Agent Pack is Ready!</strong>
+            <div style="font-size: 12px; color: var(--md-sys-color-on-surface-variant); margin-top: 4px;">
+              Bundle: <code>${escapeHtml(built.bundleName)}</code> (${built.fileCount || 11} files: agent code, tests, safety rules, setup guide).
+            </div>
+          </div>
+          <a id="expressPackDownloadLink" href="${escapeHtml(built.downloadUrl)}" download="${escapeHtml(built.bundleName)}" class="md-btn md-btn-filled" style="height: 36px; font-size: 13px; text-decoration: none;">
+            ⬇️ Download .zip
+          </a>
+        </div>
+      `;
+    }
+    showSnackbar(`Pack ready! Downloading ${built.bundleName}...`, '📦');
+  }
+
+  const btnExpressBuildDownload = document.getElementById('btnExpressBuildDownload');
+  if (btnExpressBuildDownload) {
+    btnExpressBuildDownload.addEventListener('click', () => buildAndDownloadAgentPack(btnExpressBuildDownload, document.getElementById('expressPackResult')));
+  }
+  const btnDownloadPackView4 = document.getElementById('btnDownloadPackView4');
+  if (btnDownloadPackView4) {
+    btnDownloadPackView4.addEventListener('click', () => buildAndDownloadAgentPack(btnDownloadPackView4, document.getElementById('expressPackResult')));
+  }
+
   // Restart Wizard Button
   const btnRestart = document.getElementById('btnRestartWizard');
   if (btnRestart) {

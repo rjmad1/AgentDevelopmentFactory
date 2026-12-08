@@ -81,22 +81,22 @@
       <div class="md-workflow-stepper" id="workflowStepper">
         <button class="md-step-item active" data-step="view-intake" type="button">
           <div class="md-step-circle" aria-hidden="true">1</div>
-          <span class="md-step-label">1. Define Goal</span>
+          <span class="md-step-label">1. Describe &amp; Build</span>
         </button>
         <div class="md-step-divider"></div>
         <button class="md-step-item" data-step="view-patterns" type="button">
           <div class="md-step-circle" aria-hidden="true">2</div>
-          <span class="md-step-label">2. Team & Tools</span>
+          <span class="md-step-label">2. Team &amp; Tools</span>
         </button>
         <div class="md-step-divider"></div>
         <button class="md-step-item" data-step="view-guardrails" type="button">
           <div class="md-step-circle" aria-hidden="true">3</div>
-          <span class="md-step-label">3. Safety & Privacy</span>
+          <span class="md-step-label">3. Safety &amp; Privacy</span>
         </button>
         <div class="md-step-divider"></div>
         <button class="md-step-item" data-step="view-evals" type="button">
           <div class="md-step-circle" aria-hidden="true">4</div>
-          <span class="md-step-label">4. Quality & Launch</span>
+          <span class="md-step-label">4. Check &amp; Download</span>
         </button>
         <div class="md-step-divider"></div>
         <button class="md-step-item" data-step="view-ops" type="button">
@@ -215,9 +215,18 @@
           </div>
 
           <div style="margin-bottom: 20px;">
-            <button id="btnRunTriage" class="md-btn md-btn-filled md-btn-primary-action" type="button" style="width: 100%; height: 46px; font-size: 15px;">
-              ⚡ Analyze &amp; Prepare Assistant
-            </button>
+            <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+              <button id="btnRunTriage" class="md-btn md-btn-filled md-btn-primary-action" type="button" style="flex: 1 1 240px; height: 46px; font-size: 15px;">
+                ⚡ Analyze &amp; Prepare Assistant
+              </button>
+              <button id="btnExpressBuildDownload" class="md-btn md-btn-tonal" type="button" style="flex: 1 1 240px; height: 46px; font-size: 15px; font-weight: 600;">
+                📦 1-Click Build &amp; Download Pack (.zip)
+              </button>
+            </div>
+            <p class="txt-friendly" style="font-size: 12px; color: var(--md-sys-color-on-surface-variant); margin: 8px 0 0 0;">
+              Want it fast? Click <strong>1-Click Build &amp; Download Pack (.zip)</strong> to skip the advanced steps and download your complete, ready-to-run assistant bundle right away.
+            </p>
+            <div id="expressPackResult" style="display: none; margin-top: 12px; padding: 14px 16px; border-radius: 10px; background: var(--adf-color-surface-subtle, #f7f6f3); border: 1px solid var(--md-sys-color-success, #146c2e);"></div>
             <div class="txt-tech" style="display: none; margin-top: 8px; gap: 8px;">
               <button id="btnEstimateFeasibility" class="md-btn md-btn-tonal" type="button" style="font-size: 12px; height: 32px;">💰 Check Budget ($0.00 Free)</button>
               <button id="btnScaffoldReqs" class="md-btn md-btn-outlined" type="button" style="font-size: 12px; height: 32px;">📋 Auto-Draft Assistant Rules</button>
@@ -887,9 +896,14 @@
                 All safety, feasibility, and quality rubrics are verified. Click to approve and launch into the live console.
               </p>
             </div>
-            <button id="btnLaunchProduction" class="md-btn md-btn-filled" style="font-size: 14px; padding: 12px 22px; font-weight: 700;" type="button">
-              🚀 Approve & Launch Assistant
-            </button>
+            <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+              <button id="btnDownloadPackView4" class="md-btn md-btn-tonal" style="font-size: 14px; padding: 12px 18px; font-weight: 600;" type="button">
+                📦 Download Entire Pack (.zip)
+              </button>
+              <button id="btnLaunchProduction" class="md-btn md-btn-filled" style="font-size: 14px; padding: 12px 22px; font-weight: 700;" type="button">
+                🚀 Approve &amp; Launch Assistant
+              </button>
+            </div>
           </div>
         </div><!-- end of evalTabReleaseGates -->
 
