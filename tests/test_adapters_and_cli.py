@@ -303,3 +303,38 @@ def test_python_cli_status_and_intake_isolated(tmp_path, monkeypatch, capsys):
     intake_out = json.loads(capsys.readouterr().out)
     assert Path(intake_out["spec_file"]).exists()
     assert Path(intake_out["workspace"]).exists()
+
+
+def test_knowledge_document_agent_synthesis_and_eval(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(adf_cli, "FACTORY_ROOT", tmp_path)
+    monkeypatch.setattr(adf_cli, "DATA_DIR", tmp_path / "data")
+    monkeypatch.setattr(adf_cli, "WORKSPACES_DIR", tmp_path / "workspaces")
+    monkeypatch.setattr(adf_cli, "RELEASES_DIR", tmp_path / "releases")
+    monkeypatch.setattr(adf_cli, "DEPLOYMENT_DIR", tmp_path / "deployments")
+    monkeypatch.setattr(adf_cli, "EVIDENCE_DIR", tmp_path / "evidence")
+
+    monkeypatch.setattr("sys.argv", [
+        "adf", "intake",
+        "Build a domain agnostic knowledge document agent with grounded citations",
+        "--owner", "qa",
+    ])
+    adf_cli.main()
+    intake_out = json.loads(capsys.readouterr().out)
+    pid = intake_out["project_id"]
+
+    # Build generates KnowledgeDocumentAgent + markdown/text fixtures
+    monkeypatch.setattr("sys.argv", ["adf", "build", pid])
+    adf_cli.main()
+    build_out = json.loads(capsys.readouterr().out)
+    agent_code = Path(build_out["source_files"][1]).read_text(encoding="utf-8")
+    assert "class KnowledgeDocumentAgent" in agent_code
+    assert (tmp_path / "workspaces" / pid / "fixtures" / "sample_policy.md").exists()
+
+    # Eval grades knowledge_brief.md & knowledge_index.json
+    monkeypatch.setattr("sys.argv", ["adf", "eval", pid])
+    adf_cli.main()
+    eval_out = json.loads(capsys.readouterr().out)
+    assert eval_out["passed"] is True
+    assert eval_out["verdict"] == "PASSED_QUALITY_GATES"
+    assert (tmp_path / "workspaces" / pid / "artifacts" / "knowledge_brief.md").exists()
+    assert (tmp_path / "workspaces" / pid / "artifacts" / "knowledge_index.json").exists()

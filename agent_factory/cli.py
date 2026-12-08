@@ -139,10 +139,15 @@ def cmd_build(args):
 
     # 1. Synthesize agent source code
     code_res = CodeGenerator.generate_agent_code(spec, ws_dirs["src"])
+    archetype = (
+        "knowledge_document"
+        if ("read_local_documents" in spec.policy.permitted_tools or RequestIntake.detect_domain_archetype(spec.purpose) == "knowledge_document")
+        else "data_anomaly"
+    )
 
     # 2. Synthesize test fixtures and test suite
-    fix_res = TestGenerator.generate_fixtures(ws_dirs["fixtures"])
-    test_file = TestGenerator.generate_test_suite(ws_dirs["tests"], ws_dirs["src"], ws_dirs["fixtures"])
+    fix_res = TestGenerator.generate_fixtures(ws_dirs["fixtures"], archetype=archetype)
+    test_file = TestGenerator.generate_test_suite(ws_dirs["tests"], ws_dirs["src"], ws_dirs["fixtures"], archetype=archetype)
 
     # Record BUILD stage completion in ledger
     ctx["ledger"].record_task(
@@ -257,9 +262,10 @@ def cmd_run(args):
 
     rt = LocalProcessRuntime()
     limits = ExecutionLimits(max_wall_time_seconds=60)
+    resolved_input = str(Path(args.input).resolve())
     res = rt.execute(
         entrypoint_script=entrypoint,
-        args=[args.input, args.outdir or "artifacts", str(args.threshold or 3.0)],
+        args=[resolved_input, args.outdir or "artifacts", str(args.threshold or 3.0)],
         limits=limits,
         workdir=DEPLOYMENT_DIR / args.agent_id,
     )

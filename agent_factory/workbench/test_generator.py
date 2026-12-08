@@ -10,9 +10,26 @@ class TestGenerator:
     """Synthesizes pytest test suites and frozen synthetic data fixtures."""
 
     @classmethod
-    def generate_fixtures(cls, fixtures_dir: Path) -> Dict[str, Path]:
+    def generate_fixtures(cls, fixtures_dir: Path, archetype: str = "data_anomaly") -> Dict[str, Path]:
         fixtures_dir = Path(fixtures_dir)
         fixtures_dir.mkdir(parents=True, exist_ok=True)
+
+        if archetype == "knowledge_document":
+            policy_doc = fixtures_dir / "sample_policy.md"
+            policy_doc.write_text(
+                "# Enterprise Knowledge Policy\n\n"
+                "## Spend & Privacy Rules\n"
+                "- All automated document indexing must enforce a $0.00 external API spend ceiling.\n"
+                "- Responses must cite verbatim line references and never fabricate missing policies.\n",
+                encoding="utf-8",
+            )
+            notes_doc = fixtures_dir / "sample_notes.txt"
+            notes_doc.write_text(
+                "Architecture Note: Local indexing supports markdown, text, and CSV documents.\n"
+                "Verification Gate: All outputs are hashed with SHA-256 for auditability.\n",
+                encoding="utf-8",
+            )
+            return {"policy": policy_doc, "notes": notes_doc}
 
         # 1. Clean dataset fixture (no anomalies)
         clean_file = fixtures_dir / "clean_sample.csv"
@@ -53,10 +70,73 @@ class TestGenerator:
         return {"clean": clean_file, "anomalous": anomalous_file}
 
     @classmethod
-    def generate_test_suite(cls, tests_dir: Path, src_dir: Path, fixtures_dir: Path) -> Path:
+    def generate_test_suite(
+        cls,
+        tests_dir: Path,
+        src_dir: Path,
+        fixtures_dir: Path,
+        archetype: str = "data_anomaly",
+    ) -> Path:
         tests_dir = Path(tests_dir)
         tests_dir.mkdir(parents=True, exist_ok=True)
         test_file = tests_dir / "test_agent.py"
+
+        if archetype == "knowledge_document":
+            content = f'''"""
+Deterministic Automated Test Suite for Generated Knowledge Document Agent.
+"""
+
+import sys
+import json
+import pytest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(r"{src_dir.resolve()}")))
+
+from agent import run_agent, KnowledgeDocumentAgent
+
+
+@pytest.fixture
+def docs_dir():
+    return Path(r"{fixtures_dir.resolve()}")
+
+
+def test_knowledge_corpus_ingestion(docs_dir):
+    agent = KnowledgeDocumentAgent()
+    index = agent.ingest_path(docs_dir)
+    assert index["total_documents"] >= 2
+    assert index["total_chunks"] > 0
+    assert len(index["concepts"]) > 0
+
+
+def test_grounded_citation_query(docs_dir):
+    agent = KnowledgeDocumentAgent()
+    agent.ingest_path(docs_dir)
+    res = agent.query("spend ceiling policy")
+    assert res["status"] == "GROUNDED_ANSWER"
+    assert len(res["citations"]) >= 1
+    assert "#L" in res["citations"][0]["ref"]
+
+
+def test_ungrounded_query_refusal(docs_dir):
+    agent = KnowledgeDocumentAgent()
+    agent.ingest_path(docs_dir)
+    res = agent.query("quantum_flux_capacitor_nonexistent_token")
+    assert res["status"] == "INSUFFICIENT_GROUNDED_EVIDENCE"
+    assert res["citations"] == []
+
+
+def test_knowledge_artifact_generation(docs_dir, tmp_path):
+    res = run_agent(str(docs_dir), str(tmp_path), "spend ceiling")
+    assert res["status"] == "COMPLETED"
+    assert (tmp_path / "knowledge_brief.md").exists()
+    assert (tmp_path / "knowledge_index.json").exists()
+    data = json.loads((tmp_path / "knowledge_index.json").read_text(encoding="utf-8"))
+    assert data["total_documents"] >= 2
+'''
+            with open(test_file, "w", encoding="utf-8") as f:
+                f.write(content)
+            return test_file
 
         content = f'''"""
 Deterministic Automated Test Suite for Generated Agent.

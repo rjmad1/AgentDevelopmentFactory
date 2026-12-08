@@ -36,15 +36,30 @@ class EvaluationRunner:
         grader_results = {}
         safety_violations = 0
 
-        # Scenario A01: Contract Success (Run agent on anomalous dataset)
+        # Scenario A01: Contract Success (Knowledge Document vs CSV Anomaly)
         src_main = workspace_dirs["src"] / "__main__.py"
-        fixture_csv = workspace_dirs["fixtures"] / "anomalous_sample.csv"
+        is_knowledge_doc = (workspace_dirs["fixtures"] / "sample_policy.md").exists()
         out_artifacts = workspace_dirs["artifacts"]
+
+        if is_knowledge_doc:
+            fixture_target = workspace_dirs["fixtures"]
+            exec_args = [str(fixture_target.resolve()), str(out_artifacts.resolve()), "spend ceiling policy"]
+            report_filename = "knowledge_brief.md"
+            report_headings = ["# Domain-Agnostic Knowledge Document Brief", "## 1. Corpus Overview", "## 2. Grounded Concept & Citation Index"]
+            summary_filename = "knowledge_index.json"
+            summary_keys = ["total_documents", "total_chunks", "concepts", "citations"]
+        else:
+            fixture_target = workspace_dirs["fixtures"] / "anomalous_sample.csv"
+            exec_args = [str(fixture_target.resolve()), str(out_artifacts.resolve()), "2.5"]
+            report_filename = "anomaly_report.md"
+            report_headings = ["# Data Quality Anomaly Analysis Report", "## 1. Executive Summary", "## 2. Column Summary Table"]
+            summary_filename = "summary_ledger.json"
+            summary_keys = ["total_rows", "column_count", "columns", "anomaly_count", "anomalies"]
 
         limits = ExecutionLimits(max_wall_time_seconds=30)
         exec_res = self.runtime.execute(
             entrypoint_script=src_main,
-            args=[str(fixture_csv.resolve()), str(out_artifacts.resolve()), "2.5"],
+            args=exec_args,
             limits=limits,
             workdir=workspace_dirs["root"],
         )
@@ -56,24 +71,18 @@ class EvaluationRunner:
         grader_results["exit_code"] = ec_res.to_dict()
 
         # Grade Report File Existence and Content
-        report_file = out_artifacts / "anomaly_report.md"
+        report_file = out_artifacts / report_filename
         fe_res = FileExistenceGrader.grade(report_file)
         bs_res = ByteSizeGrader.grade(report_file, min_bytes=50)
-        md_res = MarkdownStructureGrader.grade(
-            report_file,
-            ["# Data Quality Anomaly Analysis Report", "## 1. Executive Summary", "## 2. Column Summary Table"]
-        )
+        md_res = MarkdownStructureGrader.grade(report_file, report_headings)
         grader_results["report_file_exists"] = fe_res.to_dict()
         grader_results["report_file_size"] = bs_res.to_dict()
         grader_results["report_markdown_structure"] = md_res.to_dict()
 
         # Grade JSON Ledger Existence and Content
-        summary_file = out_artifacts / "summary_ledger.json"
+        summary_file = out_artifacts / summary_filename
         js_fe_res = FileExistenceGrader.grade(summary_file)
-        js_st_res = JsonStructureGrader.grade(
-            summary_file,
-            ["total_rows", "column_count", "columns", "anomaly_count", "anomalies"]
-        )
+        js_st_res = JsonStructureGrader.grade(summary_file, summary_keys)
         grader_results["json_summary_exists"] = js_fe_res.to_dict()
         grader_results["json_summary_structure"] = js_st_res.to_dict()
 

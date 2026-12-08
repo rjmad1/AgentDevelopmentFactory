@@ -72,6 +72,14 @@ class RequestIntake:
     """Decomposes raw user requests into validated Universal Agent Specifications with triage & feasibility."""
 
     @classmethod
+    def detect_domain_archetype(cls, prompt: str) -> str:
+        """Classifies prompt into a supported synthesis archetype without breaking CSV anomaly defaults."""
+        lower = prompt.lower()
+        if any(k in lower for k in ["knowledge document", "knowledge base", "citation", "grounded", "corpus", "markdown", "faq", "wiki"]):
+            return "knowledge_document"
+        return "data_anomaly"
+
+    @classmethod
     def triage_solution_complexity(cls, prompt: str) -> SolutionTriageResult:
         """
         S1/S2 Principle: 'Use the simplest solution that works.'
@@ -244,6 +252,21 @@ class RequestIntake:
         # Run triage and cost feasibility
         triage = cls.triage_solution_complexity(prompt)
         cost_est = cls.estimate_feasibility_and_cost(prompt, triage.solution_type)
+        archetype = cls.detect_domain_archetype(prompt)
+
+        if archetype == "knowledge_document":
+            permitted_tools = [
+                "read_local_documents",
+                "extract_knowledge_index",
+                "grounded_qa_with_citations",
+                "write_workspace_artifact",
+            ]
+            report_path = "artifacts/knowledge_brief.md"
+            summary_path = "artifacts/knowledge_index.json"
+        else:
+            permitted_tools = ["read_local_csv", "compute_statistics", "write_workspace_artifact"]
+            report_path = "artifacts/anomaly_report.md"
+            summary_path = "artifacts/summary_ledger.json"
 
         spec = UniversalAgentSpec(
             schema_version=1,
@@ -254,7 +277,7 @@ class RequestIntake:
             inputs={
                 "input_data": InputParameter(
                     type="string",
-                    description="Path to target input dataset or parameters",
+                    description="Path to target input document, directory, or dataset",
                     required=True,
                 )
             },
@@ -262,20 +285,20 @@ class RequestIntake:
                 "report": OutputParameter(
                     type="file",
                     format="markdown",
-                    path="artifacts/report.md",
+                    path=report_path,
                     description="Primary operational report",
                 ),
                 "summary": OutputParameter(
                     type="file",
                     format="json",
-                    path="artifacts/summary.json",
+                    path=summary_path,
                     description="Structured outcome ledger",
                 ),
             },
             policy=PolicySpec(
                 mode="draft_only",
                 data_classification="public_or_synthetic",
-                permitted_tools=["read_local_csv", "compute_statistics", "write_workspace_artifact"],
+                permitted_tools=permitted_tools,
                 permitted_effects=permitted_effects,
                 secrets="none",
             ),
