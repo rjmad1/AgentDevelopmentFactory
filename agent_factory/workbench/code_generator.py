@@ -146,16 +146,35 @@ class KnowledgeDocumentAgent:
         }}
 
     def query(self, question: str, top_k: int = 3) -> Dict[str, Any]:
-        tokens = set(re.findall(r"[A-Za-z0-9_-]{{3,}}", (question or "").lower()))
-        if not tokens or not self.chunks:
+        import math
+        tokens = re.findall(r"[A-Za-z0-9_-]{{3,}}", (question or "").lower())
+        q_set = set(tokens)
+        if not q_set or not self.chunks:
             return {{"status": "INSUFFICIENT_GROUNDED_EVIDENCE", "citations": [], "answer": "No matching grounded evidence found."}}
 
-        scored = []
+        # BM25-style IDF-weighted scoring over indexed chunks
+        n_docs = len(self.chunks)
+        doc_freq: Dict[str, int] = {{}}
+        chunk_tok_lists: List[List[str]] = []
         for chunk in self.chunks:
-            chunk_tokens = set(re.findall(r"[A-Za-z0-9_-]{{3,}}", chunk["text"].lower()))
-            overlap = len(tokens & chunk_tokens)
-            if overlap > 0:
-                scored.append((overlap, chunk))
+            ctoks = re.findall(r"[A-Za-z0-9_-]{{3,}}", chunk["text"].lower())
+            chunk_tok_lists.append(ctoks)
+            for t in set(ctoks) & q_set:
+                doc_freq[t] = doc_freq.get(t, 0) + 1
+
+        scored = []
+        q_lower = (question or "").lower().strip()
+        for chunk, ctoks in zip(self.chunks, chunk_tok_lists):
+            tf_score = 0.0
+            for t in q_set:
+                tf = ctoks.count(t)
+                if tf > 0:
+                    idf = math.log(1.0 + (n_docs - doc_freq.get(t, 0) + 0.5) / (doc_freq.get(t, 0) + 0.5))
+                    tf_score += idf * (tf / (tf + 1.2))
+            if tf_score > 0.0:
+                if q_lower and q_lower in chunk["text"].lower():
+                    tf_score += 1.5
+                scored.append((round(tf_score, 4), chunk))
 
         scored.sort(key=lambda x: -x[0])
         if not scored:
@@ -225,7 +244,10 @@ def run_agent(input_path: str, output_dir: Optional[str] = None, query_text: Opt
         main_content = f'''"""CLI Entrypoint for {spec.agent_id}."""
 import sys
 import json
-from agent import run_agent
+try:
+    from .agent import run_agent
+except ImportError:
+    from agent import run_agent
 
 def main():
     if len(sys.argv) < 2:
@@ -558,7 +580,10 @@ def run_agent(input_path: str, output_dir: Optional[str] = None) -> Dict[str, An
         main_content = f'''"""CLI Entrypoint for {spec.agent_id}."""
 import sys
 import json
-from agent import run_agent
+try:
+    from .agent import run_agent
+except ImportError:
+    from agent import run_agent
 
 def main():
     if len(sys.argv) < 2:
@@ -596,30 +621,62 @@ from pathlib import Path
 from typing import Dict, Any, List, Optional
 
 
+class A2AMessageBus:
+    """Typed in-process agent-to-agent message bus with handoff trace."""
+
+    def __init__(self):
+        self.messages: List[Dict[str, Any]] = []
+
+    def send(self, sender: str, recipient: str, task_id: str, payload: Dict[str, Any]) -> Dict[str, Any]:
+        msg = {{
+            "sender": sender,
+            "recipient": recipient,
+            "task_id": task_id,
+            "payload": payload,
+            "timestamp": datetime.datetime.now(datetime.timezone.utc).isoformat(),
+        }}
+        self.messages.append(msg)
+        return msg
+
+
 class OrchestratorWorkerAgent:
-    """Decomposes complex objectives into subtasks, delegates to workers, and synthesizes results."""
+    """Decomposes objectives, dispatches typed A2A messages to workers, and synthesizes evidence."""
+
+    def __init__(self):
+        self.bus = A2AMessageBus()
+
+    def _run_researcher(self, objective: str) -> Dict[str, Any]:
+        terms = [t for t in objective.split() if len(t) > 3][:6]
+        return {{"extracted_terms": terms, "scope_word_count": len(objective.split())}}
+
+    def _run_analyst(self, research_data: Dict[str, Any]) -> Dict[str, Any]:
+        terms = research_data.get("extracted_terms", [])
+        return {{"key_concepts": sorted(set(terms)), "complexity": "HIGH" if research_data.get("scope_word_count", 0) > 12 else "STANDARD"}}
+
+    def _run_verifier(self, analysis: Dict[str, Any]) -> Dict[str, Any]:
+        concepts = analysis.get("key_concepts", [])
+        return {{"verified": len(concepts) > 0, "concept_count": len(concepts)}}
 
     def decompose_and_execute(self, task_objective: str) -> Dict[str, Any]:
-        subtasks = [
-            {{"id": "sub_1", "role": "researcher", "action": "Gather relevant facts and primary sources"}},
-            {{"id": "sub_2", "role": "analyst", "action": "Identify patterns, correlations, and anomalies"}},
-            {{"id": "sub_3", "role": "verifier", "action": "Audit outcomes against factual assertions"}},
+        self.bus.send("orchestrator", "researcher", "sub_1", {{"objective": task_objective}})
+        r_out = self._run_researcher(task_objective)
+        self.bus.send("researcher", "analyst", "sub_2", r_out)
+        a_out = self._run_analyst(r_out)
+        self.bus.send("analyst", "verifier", "sub_3", a_out)
+        v_out = self._run_verifier(a_out)
+
+        worker_results = [
+            {{"task_id": "sub_1", "role": "researcher", "status": "COMPLETED", "output": r_out}},
+            {{"task_id": "sub_2", "role": "analyst", "status": "COMPLETED", "output": a_out}},
+            {{"task_id": "sub_3", "role": "verifier", "status": "COMPLETED" if v_out["verified"] else "FAILED", "output": v_out}},
         ]
-
-        worker_results = []
-        for st in subtasks:
-            worker_results.append({{
-                "task_id": st["id"],
-                "role": st["role"],
-                "status": "COMPLETED",
-                "output": f"Executed {{st['action']}} for objective: {{task_objective[:50]}}...",
-            }})
-
         return {{
             "objective": task_objective,
-            "worker_count": len(subtasks),
+            "worker_count": len(worker_results),
+            "a2a_message_count": len(self.bus.messages),
+            "a2a_trace": self.bus.messages,
             "subtasks": worker_results,
-            "synthesis": "Consolidated findings validated across all 3 sub-agents.",
+            "synthesis": f"Verified {{v_out['concept_count']}} concepts across {{len(self.bus.messages)}} A2A handoffs.",
             "completed_at": datetime.datetime.now(datetime.timezone.utc).isoformat(),
         }}
 
@@ -650,7 +707,10 @@ def run_agent(input_path: str, output_dir: Optional[str] = None) -> Dict[str, An
         main_content = f'''"""CLI Entrypoint for {spec.agent_id}."""
 import sys
 import json
-from agent import run_agent
+try:
+    from .agent import run_agent
+except ImportError:
+    from agent import run_agent
 
 def main():
     if len(sys.argv) < 2:
@@ -738,7 +798,10 @@ def run_agent(input_path: str, output_dir: Optional[str] = None) -> Dict[str, An
         main_content = f'''"""CLI Entrypoint for {spec.agent_id}."""
 import sys
 import json
-from agent import run_agent
+try:
+    from .agent import run_agent
+except ImportError:
+    from agent import run_agent
 
 def main():
     if len(sys.argv) < 2:
@@ -818,7 +881,10 @@ def run_agent(input_path: str, output_dir: Optional[str] = None) -> Dict[str, An
         main_content = f'''"""CLI Entrypoint for {spec.agent_id}."""
 import sys
 import json
-from agent import run_agent
+try:
+    from .agent import run_agent
+except ImportError:
+    from agent import run_agent
 
 def main():
     if len(sys.argv) < 2:

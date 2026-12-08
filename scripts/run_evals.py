@@ -90,6 +90,8 @@ def run_evaluation_suite(target_dir: Path = None, output_json: Path = None):
 
         print("  Quality Gates Checklist:")
         for name, details in score_dict.get("grader_details", {}).items():
+            if not isinstance(details, dict):
+                continue
             g_sym = "[x]" if details.get("passed") else "[ ]"
             print(f"    {g_sym} {name}: {details.get('details')}")
 

@@ -29,10 +29,12 @@ from agent_factory.security.threat_modeler import AgentThreatModeler
 from agent_factory.evals.eval_catalogue import EvalCatalogue, EvalGenerator, ReliabilityCalculator
 from agent_factory.security.guardrail_engine import GuardrailEngine
 from agent_factory.security.adversarial_suite import AdversarialSuiteRunner
+from agent_factory.security.approval_gate import ApprovalGate
 from agent_factory.evals.release_gates import ReleaseGateVerifier
+from agent_factory.evals.metrics import EvaluationScore
 
 
-FACTORY_ROOT = Path("D:/1_Hermes Working Folder_Directory/1_Projects/Agent Development Factory")
+FACTORY_ROOT = Path(__file__).resolve().parent.parent
 DATA_DIR = FACTORY_ROOT / "data"
 WORKSPACES_DIR = FACTORY_ROOT / "workspaces"
 RELEASES_DIR = FACTORY_ROOT / "releases"
@@ -223,12 +225,43 @@ def cmd_package(args):
     spec_path = ws_dirs["root"] / "agent.yaml"
     spec = load_spec_from_yaml(spec_path)
 
-    token = args.token or "AUTO_APPROVED_LOW_RISK"
+    risk_map = {
+        RiskTier.T0: RiskClassification.LOW,
+        RiskTier.T1: RiskClassification.MEDIUM,
+        RiskTier.T2: RiskClassification.HIGH,
+        RiskTier.T3: RiskClassification.HIGH,
+    }
+    risk = risk_map.get(spec.risk_tier, RiskClassification.LOW)
+    token = args.token or ("AUTO_APPROVED_LOW_RISK" if risk == RiskClassification.LOW else "")
+
+    if not getattr(args, "allow_unverified", False):
+        if not ApprovalGate.verify_token(token, args.project_id, "RELEASE_PROMOTION", risk):
+            print(json.dumps({"error": "APPROVAL_TOKEN_INVALID", "project_id": args.project_id, "risk": risk.value}, indent=2), file=sys.stderr)
+            sys.exit(2)
+
+    eval_report_path = ws_dirs["evidence"] / "evaluation_report.json"
+    eval_score = None
+    eval_scores_dict = None
+    if eval_report_path.exists():
+        eval_scores_dict = json.loads(eval_report_path.read_text(encoding="utf-8"))
+        eval_score = EvaluationScore(**eval_scores_dict)
+
+    if not getattr(args, "allow_unverified", False):
+        gate_report = ReleaseGateVerifier.evaluate_release(
+            spec=spec,
+            eval_score=eval_score,
+            human_review_confirmed=(risk == RiskClassification.LOW or ApprovalGate.verify_token(token, args.project_id, "RELEASE_PROMOTION", risk)),
+        )
+        if not gate_report.promotion_granted:
+            print(json.dumps({"error": "RELEASE_GATES_FAILED", "verdict": gate_report.verdict, "failing_records": gate_report.failing_records}, indent=2), file=sys.stderr)
+            sys.exit(2)
+
     pkg_res = ReleasePackager.package_release(
         spec=spec,
         workspace_dirs=ws_dirs,
         releases_dir=RELEASES_DIR,
         approval_token=token,
+        eval_scores=eval_scores_dict,
     )
 
     ctx["ledger"].record_task(
@@ -249,6 +282,24 @@ def cmd_deploy(args):
     spec = load_spec_from_yaml(ws_dirs["root"] / "agent.yaml")
 
     res = ctx["lifecycle_mgr"].deploy_release(spec.agent_id, spec.version, target=args.target)
+    print(json.dumps(res, indent=2))
+
+
+def cmd_rollback(args):
+    ctx = get_factory_context()
+    res = ctx["lifecycle_mgr"].rollback(args.agent_id, target_version=getattr(args, "version", None))
+    print(json.dumps(res, indent=2))
+
+
+def cmd_suspend(args):
+    ctx = get_factory_context()
+    res = ctx["lifecycle_mgr"].suspend(args.agent_id)
+    print(json.dumps(res, indent=2))
+
+
+def cmd_retire(args):
+    ctx = get_factory_context()
+    res = ctx["lifecycle_mgr"].retire(args.agent_id)
     print(json.dumps(res, indent=2))
 
 
@@ -403,6 +454,7 @@ def main():
     p_package = subparsers.add_parser("package", help="Create reproducible release bundle")
     p_package.add_argument("project_id")
     p_package.add_argument("--token", default=None)
+    p_package.add_argument("--allow-unverified", action="store_true", help="Dev-only bypass for unrun evals")
     p_package.set_defaults(func=cmd_package)
 
     # deploy
@@ -473,6 +525,20 @@ def main():
     p_gates.add_argument("--human-review", action="store_true", help="Assert human review sign-off confirmed")
     p_gates.add_argument("--retry", type=int, default=1, help="Current automated retry attempt count")
     p_gates.set_defaults(func=cmd_eval_gates)
+
+    # rollback / suspend / retire lifecycle commands
+    p_rb = subparsers.add_parser("rollback", help="Rollback deployed agent to previous version")
+    p_rb.add_argument("agent_id", help="Deployed agent ID")
+    p_rb.add_argument("--version", default=None, help="Optional target version")
+    p_rb.set_defaults(func=cmd_rollback)
+
+    p_susp = subparsers.add_parser("suspend", help="Suspend deployed agent")
+    p_susp.add_argument("agent_id", help="Deployed agent ID")
+    p_susp.set_defaults(func=cmd_suspend)
+
+    p_ret = subparsers.add_parser("retire", help="Retire deployed agent")
+    p_ret.add_argument("agent_id", help="Deployed agent ID")
+    p_ret.set_defaults(func=cmd_retire)
 
     args = parser.parse_args()
     args.func(args)

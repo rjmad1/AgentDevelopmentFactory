@@ -281,6 +281,13 @@
       "title": "Version",
       "type": "string"
     },
+    "risk_tier": {
+      "default": "T0",
+      "description": "Agent risk classification tier (T0-T3)",
+      "enum": ["T0", "T1", "T2", "T3"],
+      "title": "Risk Tier",
+      "type": "string"
+    },
     "owner": {
       "default": "Admin",
       "description": "Owner or stakeholder name",

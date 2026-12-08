@@ -1343,6 +1343,19 @@ export function executeFullSuite(runLabel) {
           const optionsRes = await req(s.url + '/api/health', 'OPTIONS');
           if (optionsRes.status !== 204) throw new Error('Expected 204 on OPTIONS preflight, got ' + optionsRes.status);
 
+          // 3. Direct JS module unit checks (GAP-18)
+          const { pathToFileURL } = await import('node:url');
+          const rootDir = process.cwd();
+          const { absorbApiKey, testByokPrompt } = await import(pathToFileURL(path.join(rootDir, 'src', 'byok.js')).href);
+          const abs = absorbApiKey('HF_TOKEN=hf_TestToken1234567890abcdef');
+          if (abs.provider !== 'huggingface') throw new Error('byok.js hf_ detection failed');
+          const locSmoke = await testByokPrompt({ provider: 'local-free', providerName: 'Free Local', maskedKey: '' });
+          if (!locSmoke.ok) throw new Error('byok.js local-free smoke test failed');
+
+          const { runLayaJudgeEvaluation } = await import(pathToFileURL(path.join(rootDir, 'src', 'eval_judge.js')).href);
+          const jRes = runLayaJudgeEvaluation({ outputText: 'Grounded summary.', sourceInputs: 'Grounded summary.', requirements: [{ status: 'CONFIRMED', text: 'Provide grounded summary' }] });
+          if (jRes.execution_mode !== 'HEURISTIC_LOCAL' || jRes.is_mock !== false) throw new Error('eval_judge.js execution_mode mismatch');
+
           process.stdout.write(JSON.stringify({ success: true, endpointsVerified: 17 }));
         } finally {
           s.server.close();

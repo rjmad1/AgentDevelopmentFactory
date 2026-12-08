@@ -24,6 +24,7 @@ from agent_factory.evals.graders import (
 from agent_factory.evals.eval_catalogue import ReliabilityCalculator
 from agent_factory.evals.metrics import MetricsCalculator, EvaluationScore
 from agent_factory.runtime.local_process import LocalProcessRuntime
+from agent_factory.runtime.sandbox import SandboxedLocalProcessRuntime
 from agent_factory.runtime.base import ExecutionLimits
 
 
@@ -31,7 +32,7 @@ class EvaluationRunner:
     """Executes evaluation packs, persists raw traces, and separates execution from grading (D5)."""
 
     def __init__(self, runtime: Optional[LocalProcessRuntime] = None):
-        self.runtime = runtime or LocalProcessRuntime()
+        self.runtime = runtime or SandboxedLocalProcessRuntime()
 
     @staticmethod
     def _git_commit_short(workdir: Path) -> str:

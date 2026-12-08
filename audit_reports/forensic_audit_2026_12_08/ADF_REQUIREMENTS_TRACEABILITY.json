@@ -1,0 +1,12 @@
+{
+  "schema_version": "1.0",
+  "audit_date": "2026-12-08",
+  "traceability": [
+    {"requirement": "REQ-PORT-01: Standalone portable generated package", "capability_id": "CAP-07", "implementation": "agent_factory/workbench/{test_generator,packager}.py", "test": "deployments/build_a_domain_agnostic_knowle/tests/test_agent.py", "evidence": "Hardcoded Windows path & .pyc checksum mismatch", "gaps": ["GAP-01", "GAP-02"], "remediation": ["REM-01"], "acceptance": "Scenario H"},
+    {"requirement": "REQ-GOV-02: Mandatory release gate & approval enforcement", "capability_id": "CAP-13", "implementation": "agent_factory/evals/release_gates.py; security/approval_gate.py", "test": "tests/test_evals_and_guardrails_spec.py", "evidence": "cli.py cmd_package bypasses ApprovalGate & ReleaseGateVerifier", "gaps": ["GAP-04"], "remediation": ["REM-03"], "acceptance": "Scenario G"},
+    {"requirement": "REQ-EVAL-01: Executable deep evaluation suite", "capability_id": "CAP-11", "implementation": "agent_factory/evals/runner.py; scripts/run_evals.py", "test": "tests/test_evals.py", "evidence": "pytest 118 passed; scripts/run_evals.py:93 crashed on list trials", "gaps": ["GAP-03", "GAP-10"], "remediation": ["REM-02", "REM-06"], "acceptance": "Scenario A"},
+    {"requirement": "REQ-MAS-01: Multi-agent supervisor-worker coordination", "capability_id": "CAP-08", "implementation": "agent_factory/workbench/code_generator.py:578-667", "test": "None for A2A runtime", "evidence": "OrchestratorWorkerAgent returns hardcoded mock strings", "gaps": ["GAP-07"], "remediation": ["REM-07"], "acceptance": "Scenario B"},
+    {"requirement": "REQ-MCP-01: Dynamic MCP tool discovery & invocation", "capability_id": "CAP-05", "implementation": "agent_factory/registry/discovery.py; src/core.js:1214-1279", "test": "tests/test_registry.py", "evidence": "Static JSON registration only; zero live MCP client", "gaps": ["GAP-09"], "remediation": ["REM-07"], "acceptance": "Scenario D"},
+    {"requirement": "REQ-RAG-01: Grounded knowledge retrieval", "capability_id": "CAP-06", "implementation": "agent_factory/workbench/code_generator.py:62-249", "test": "workspaces/proj_596fe4b555/tests/test_agent.py", "evidence": "Keyword set-intersection only; zero vector/embedding retrieval", "gaps": ["GAP-08"], "remediation": ["REM-07"], "acceptance": "Scenario E"}
+  ]
+}

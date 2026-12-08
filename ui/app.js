@@ -2191,11 +2191,48 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
+  // Wizard State Save/Resume (adf_wizard_state) + Restart Wizard Button
+  function saveWizardState() {
+    try {
+      const targetSel = document.getElementById('targetPlatformSelect');
+      localStorage.setItem('adf_wizard_state', JSON.stringify({
+        brief: briefInput ? briefInput.value : '',
+        targetPlatform: targetSel ? targetSel.value : '',
+        selectedPattern: state.selectedPattern,
+        currentTier: state.currentTier,
+      }));
+    } catch { /* ignore */ }
+  }
+  try {
+    const savedWiz = localStorage.getItem('adf_wizard_state');
+    if (savedWiz) {
+      const pw = JSON.parse(savedWiz);
+      if (pw.brief && briefInput && !briefInput.value) briefInput.value = pw.brief;
+      const targetSel = document.getElementById('targetPlatformSelect');
+      if (pw.targetPlatform && targetSel) targetSel.value = pw.targetPlatform;
+      if (pw.selectedPattern) state.selectedPattern = pw.selectedPattern;
+      if (pw.currentTier) state.currentTier = pw.currentTier;
+    }
+  } catch { /* ignore */ }
+  if (briefInput) briefInput.addEventListener('input', saveWizardState);
+
+  // Escape key closes open modals cleanly (A11y)
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      document.getElementById('hitlModal')?.classList.remove('open');
+      document.getElementById('byokModal')?.classList.remove('open');
+    }
+  });
+
   // Restart Wizard Button
   const btnRestart = document.getElementById('btnRestartWizard');
   if (btnRestart) {
     btnRestart.addEventListener('click', () => {
       if (briefInput) briefInput.value = '';
+      state.attachedDocuments = [];
+      state.humanApproved = false;
+      state.stepsCompleted = new Set();
+      try { localStorage.removeItem('adf_wizard_state'); } catch { /* ignore */ }
       switchView('view-intake');
       showSnackbar('Wizard reset. Ready to design another assistant!', '🔄');
     });

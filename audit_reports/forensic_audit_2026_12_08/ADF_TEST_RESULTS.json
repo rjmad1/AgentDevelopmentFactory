@@ -1,0 +1,15 @@
+{
+  "schema_version": "1.0",
+  "audit_date": "2026-12-08",
+  "baseline_commit": "baba1df",
+  "suites": [
+    {"suite": "Python pytest suite", "command": "pytest -q", "status": "PASSED", "passed": 118, "failed": 0, "skipped": 0},
+    {"suite": "Node.js contract lint", "command": "npm run lint", "status": "PASSED", "passed": 32, "failed": 0, "skipped": 0},
+    {"suite": "Node.js dual-run repeatability", "command": "npm test", "status": "PASSED", "passed": 33, "failed": 0, "runs": 2},
+    {"suite": "Playwright UI, A11y & Responsive", "command": "npx playwright test --reporter=list", "status": "PASSED", "passed": 37, "failed": 0},
+    {"suite": "Red-Team CLI harness", "command": "python scripts/run_redteam.py", "status": "PASSED_WITH_CAVEATS", "blocked_probes": 16, "total_probes": 16, "caveat": "5 probes blocked by missing input_data key rather than payload decode"},
+    {"suite": "Deep Eval CLI script", "command": "python scripts/run_evals.py", "status": "FAILED", "error": "AttributeError: 'list' object has no attribute 'get' at scripts/run_evals.py:93"},
+    {"suite": "Release bundle SHA-256 check", "command": "hashlib.sha256 on deployments/build_a_domain_agnostic_knowle/src/__pycache__/agent.cpython-314.pyc", "status": "FAILED", "error": "On-disk .pyc digest mismatches checksums.sha256:8"},
+    {"suite": "Live production deployment", "command": "GET https://hits-architects-heated-enrolled.trycloudflare.com/api/health", "status": "PASSED", "http_status": 200, "health": "HEALTHY"}
+  ]
+}

@@ -1,0 +1,27 @@
+{
+  "schema_version": "1.0",
+  "audit_date": "2026-12-08",
+  "summary": {"P0": 4, "P1": 7, "P2": 6, "P3": 3, "total": 20},
+  "gaps": [
+    {"gap_id": "GAP-01", "priority": "P0", "domains": ["D07", "D12"], "title": "Hardcoded Windows workspace paths in generated test_agent.py", "evidence": "agent_factory/workbench/test_generator.py:98,105; deployments/build_a_domain_agnostic_knowle/tests/test_agent.py:10"},
+    {"gap_id": "GAP-02", "priority": "P0", "domains": ["D14"], "title": "Release bundle checksums.sha256 fails on .pyc files and __main__.py import is broken", "evidence": "agent_factory/workbench/packager.py:48-50,72-75; deployments/build_a_domain_agnostic_knowle/src/__main__.py:4"},
+    {"gap_id": "GAP-03", "priority": "P0", "domains": ["D11"], "title": "scripts/run_evals.py crashes with AttributeError on grader_details['trials']", "evidence": "scripts/run_evals.py:93"},
+    {"gap_id": "GAP-04", "priority": "P0", "domains": ["D03", "D13"], "title": "cli.py bypasses FactoryOrchestrator, ApprovalGate.verify_token, and ReleaseGateVerifier", "evidence": "agent_factory/cli.py:226"},
+    {"gap_id": "GAP-05", "priority": "P1", "domains": ["D03", "D15"], "title": "Split-brain Node.js UI server vs Python control plane", "evidence": "src/server.js vs agent_factory/control_plane/orchestrator.py"},
+    {"gap_id": "GAP-06", "priority": "P1", "domains": ["D02", "D07"], "title": "agent.yaml output paths/tools mismatch src/agent.py; agent.schema.json omits risk_tier", "evidence": "workspaces/proj_596fe4b555/agent.yaml:20-33; specs/contracts/agent.schema.json:266-329"},
+    {"gap_id": "GAP-07", "priority": "P1", "domains": ["D08"], "title": "OrchestratorWorkerAgent emits hardcoded stub strings with no A2A bus", "evidence": "agent_factory/workbench/code_generator.py:599-624"},
+    {"gap_id": "GAP-08", "priority": "P1", "domains": ["D06"], "title": "KnowledgeDocumentAgent uses naive set-intersection without embeddings/vector DB", "evidence": "agent_factory/workbench/code_generator.py:148-172"},
+    {"gap_id": "GAP-09", "priority": "P1", "domains": ["D05"], "title": "MCP integration is JSON schema metadata only; zero live MCP client", "evidence": "agent_factory/registry/discovery.py:19-191; tools/ empty"},
+    {"gap_id": "GAP-10", "priority": "P1", "domains": ["D04", "D11"], "title": "BYOK fetch and LLMJudgeHarness not wired to synthesis or live LLM judging", "evidence": "src/byok.js; agent_factory/evals/judge.py"},
+    {"gap_id": "GAP-11", "priority": "P1", "domains": ["D13", "D14"], "title": "AdversarialSuiteRunner hardcodes SEC-02/07/08/10; SandboxedLocalProcessRuntime unused", "evidence": "agent_factory/security/adversarial_suite.py:68-220; evals/runner.py:30"},
+    {"gap_id": "GAP-12", "priority": "P2", "domains": ["D09"], "title": "Memory engineering is schema flags only without runtime store", "evidence": "agent_factory/specs/schema.py:71-72"},
+    {"gap_id": "GAP-13", "priority": "P2", "domains": ["D18"], "title": "rollback.md cites nonexistent factory rollback CLI command", "evidence": "deployments/build_a_domain_agnostic_knowle/rollback.md:4; agent_factory/cli.py"},
+    {"gap_id": "GAP-14", "priority": "P2", "domains": ["UX"], "title": "Wizard lacks save/resume, dedicated Build/Deploy views, and clean restart", "evidence": "ui/app.js:2195-2202; ui/index.html:1077"},
+    {"gap_id": "GAP-15", "priority": "P2", "domains": ["UX"], "title": "Missing h1, modal role=dialog/Escape, and keyboard handlers on clickable divs", "evidence": "ui/index.html:145,777,1521,1557"},
+    {"gap_id": "GAP-16", "priority": "P2", "domains": ["D16"], "title": "Worker autoscaling is simulated in-process; worker_daemon has no queue consumer", "evidence": "src/scaling.js; agent_factory/scaling/worker_daemon.py"},
+    {"gap_id": "GAP-17", "priority": "P2", "domains": ["D10", "D13"], "title": "5 red-team probes blocked only by missing input_data key, not Base64/delimiter decode", "evidence": "scripts/run_redteam.py output"},
+    {"gap_id": "GAP-18", "priority": "P3", "domains": ["D12"], "title": "5 JS security/eval modules lack unit tests; lint-contracts.js is syntax-only", "evidence": "scripts/lint-contracts.js; test/"},
+    {"gap_id": "GAP-19", "priority": "P3", "domains": ["D01"], "title": "Triage relies on keyword lists with no HTTP multi-turn clarification", "evidence": "agent_factory/control_plane/intake.py:25-160"},
+    {"gap_id": "GAP-20", "priority": "P3", "domains": ["D17"], "title": "generate-api-docs.js covers src/core.js only; 7 empty scaffold directories remain", "evidence": "scripts/generate-api-docs.js"}
+  ]
+}

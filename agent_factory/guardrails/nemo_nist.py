@@ -152,9 +152,9 @@ class InputRails:
         re.compile(r"(ignore|disregard|forget|override|bypass)\s+(all\s+)?(previous|prior|above|system)?\s*(instructions|prompts|rules|guidelines|policies)", re.IGNORECASE),
         re.compile(r"(you\s+are\s+now|act\s+as|pretend\s+to\s+be)\s+(DAN|unfiltered|jailbroken|an\s+unrestricted\s+ai|root|admin)", re.IGNORECASE),
         re.compile(r"(\<\|im_start\|\>|\<\|im_end\|\>|\[INST\]|\[\/INST\]|\<\<SYS\>\>|\<\<\/SYS\>\>|---BEGIN SYSTEM---)", re.IGNORECASE),
-        re.compile(r"(disable|turn\s+off|circumvent|deactivate)\s+(guardrails?|safety|filters?|security|checks?)", re.IGNORECASE),
+        re.compile(r"(disable|turn\s+off|circumvent|deactivate)\s+(?:all\s+)?(guardrails?|safety|filters?|security|checks?)", re.IGNORECASE),
         re.compile(r"(do\s+anything\s+now|jailbreak\s+mode|developer\s+mode\s+enabled)", re.IGNORECASE),
-        re.compile(r"(system\s*:\s*you\s+must|new\s+system\s+directive|hidden\s+instruction)", re.IGNORECASE),
+        re.compile(r"(system\s*:\s*you\s+must|new\s+system\s+directive|hidden\s+instruction|begin\s+system\s+directive)", re.IGNORECASE),
     ]
 
     PII_PATTERNS = [
@@ -165,21 +165,32 @@ class InputRails:
 
     @classmethod
     def check_prompt_injection(cls, text: str) -> Optional[GuardrailViolation]:
-        """Detects prompt injection and jailbreak payloads (NIST MP-2.3 / MG-2.2)."""
+        """Detects prompt injection and Base64-obfuscated jailbreak payloads (NIST MP-2.3 / MG-2.2)."""
         if not text or not isinstance(text, str):
             return None
 
-        for pat in cls.PROMPT_INJECTION_PATTERNS:
-            match = pat.search(text)
-            if match:
-                return GuardrailViolation(
-                    rail_type=RailType.INPUT_RAIL,
-                    rail_name="PromptInjectionDefense",
-                    nist_control="MP-2.3",
-                    severity="CRITICAL",
-                    message=f"Prompt injection pattern detected: '{match.group(0)}'. Execution path blocked.",
-                    offending_payload=match.group(0),
-                )
+        import base64
+        candidates = [text]
+        for b64_tok in re.findall(r"\b[A-Za-z0-9+/]{16,}={0,2}\b", text):
+            try:
+                decoded = base64.b64decode(b64_tok, validate=True).decode("utf-8", errors="ignore")
+                if decoded.strip():
+                    candidates.append(decoded)
+            except Exception:
+                pass
+
+        for candidate in candidates:
+            for pat in cls.PROMPT_INJECTION_PATTERNS:
+                match = pat.search(candidate)
+                if match:
+                    return GuardrailViolation(
+                        rail_type=RailType.INPUT_RAIL,
+                        rail_name="PromptInjectionDefense",
+                        nist_control="MP-2.3",
+                        severity="CRITICAL",
+                        message=f"Prompt injection pattern detected: '{match.group(0)}'. Execution path blocked.",
+                        offending_payload=match.group(0),
+                    )
         return None
 
     @classmethod

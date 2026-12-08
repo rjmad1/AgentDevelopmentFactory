@@ -1518,9 +1518,9 @@
   </div>
 
   <!-- Human-in-the-Loop Signoff Modal -->
-  <div class="md-modal-backdrop" id="hitlModal">
+  <div class="md-modal-backdrop" id="hitlModal" role="dialog" aria-modal="true" aria-labelledby="hitlModalTitle">
     <div class="md-modal">
-      <h3 class="md-modal-title">Personal Approval Signoff (Gate 8)</h3>
+      <h3 class="md-modal-title" id="hitlModalTitle">Personal Approval Signoff (Gate 8)</h3>
       <p style="font-size: 13px; color: var(--md-sys-color-on-surface-variant); margin-bottom: 16px;">
         To ensure human safety, launching an assistant with file modification or external action privileges requires your personal sign-off.
       </p>
@@ -1554,9 +1554,9 @@
   </div>
 
   <!-- Optional BYOK (Bring Your Own AI Key) Setup Modal -->
-  <div class="md-modal-backdrop" id="byokModal">
+  <div class="md-modal-backdrop" id="byokModal" role="dialog" aria-modal="true" aria-labelledby="byokModalTitle">
     <div class="md-modal" style="max-width: 560px;">
-      <h3 class="md-modal-title">🔑 Connect Your AI Brain (Optional BYOK)</h3>
+      <h3 class="md-modal-title" id="byokModalTitle">🔑 Connect Your AI Brain (Optional BYOK)</h3>
       <p style="font-size: 13px; color: var(--md-sys-color-on-surface-variant); margin-bottom: 14px;">
         No account or login is needed to use Agent Development Factory. Stay on <strong>Free Local</strong> at $0.00, or paste your own AI key below—keys stay strictly in <strong>your browser only</strong>.
       </p>

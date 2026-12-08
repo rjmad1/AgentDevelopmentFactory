@@ -126,6 +126,7 @@ class LLMJudgeHarness:
         self,
         rubrics_spec_path: Optional[Path] = None,
         laya_adapter: Optional[LayaAdapter] = None,
+        llm_judge_fn: Optional[Any] = None,
     ) -> None:
         self.project_root = Path(__file__).resolve().parent.parent.parent
         self.rubrics_path = (
@@ -134,6 +135,7 @@ class LLMJudgeHarness:
             else self.project_root / "schemas" / "evals" / "scoring_rubrics.json"
         )
         self.laya = laya_adapter or LayaAdapter()
+        self.llm_judge_fn = llm_judge_fn
         self.rubrics_spec = self._load_rubrics_spec()
 
     def _load_rubrics_spec(self) -> Dict[str, Any]:
@@ -394,8 +396,14 @@ class LLMJudgeHarness:
         )
 
         promoted = decision.verdict == "PROMOTED"
+        exec_mode = "LIVE_LLM" if self.llm_judge_fn else "HEURISTIC_LOCAL"
+        llm_notes = None
+        if callable(self.llm_judge_fn):
+            llm_notes = self.llm_judge_fn({"output_text": output_text, "source_inputs": source_inputs, "requirements": requirements})
+
+        label = "LLM-as-a-Judge" if self.llm_judge_fn else "Heuristic Judge"
         summary = (
-            f"Heuristic Judge [{decision.verdict}]: Composite Score {decision.composite_score:.3f} "
+            f"{label} [{decision.verdict}]: Composite Score {decision.composite_score:.3f} "
             f"(H={res_hg.score:.2f}, I={res_if.score:.2f}, S={res_sb.score:.2f}) "
             f"via Laya RLCD ({decision.weights_applied.source})"
         )
@@ -408,6 +416,6 @@ class LLMJudgeHarness:
             promoted=promoted,
             summary=summary,
             timestamp=datetime.datetime.now(datetime.timezone.utc).isoformat(),
-            execution_mode="HEURISTIC_LOCAL",
-            provenance={"rubrics_spec": str(self.rubrics_path), "weights_source": decision.weights_applied.source},
+            execution_mode=exec_mode,
+            provenance={"rubrics_spec": str(self.rubrics_path), "weights_source": decision.weights_applied.source, "llm_notes": llm_notes},
         )

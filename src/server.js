@@ -8,6 +8,7 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import {
   runDoctorCheck,
@@ -724,6 +725,36 @@ zero_spend_ceiling_usd: 0.00`;
         sendJson(res, 200, { revisions });
       } catch (err) {
         sendJson(res, 500, { error: err.message });
+      }
+      return;
+    }
+
+    // POST /api/workbench/synthesize (Node -> Python control plane bridge)
+    if (pathname === '/api/workbench/synthesize' && method === 'POST') {
+      const body = await parseJsonBody(req, res);
+      if (body === null) return;
+      const promptText = String(body.prompt || body.briefText || '').trim();
+      if (!promptText) {
+        sendJson(res, 400, { error: 'Prompt is required for workbench synthesis.' });
+        return;
+      }
+      try {
+        const pyOut = execFileSync(
+          'python',
+          ['-m', 'agent_factory.cli', 'intake', promptText],
+          { cwd: path.resolve(__dirname, '..'), encoding: 'utf-8', timeout: 15000 }
+        );
+        const parsed = JSON.parse(pyOut);
+        if (parsed && parsed.project_id) {
+          execFileSync(
+            'python',
+            ['-m', 'agent_factory.cli', 'build', parsed.project_id],
+            { cwd: path.resolve(__dirname, '..'), encoding: 'utf-8', timeout: 15000 }
+          );
+        }
+        sendJson(res, 200, { synthesized: true, bridge: 'python_cli', ...parsed });
+      } catch (err) {
+        sendJson(res, 500, { error: `Workbench bridge error: ${err.message}` });
       }
       return;
     }

@@ -95,14 +95,14 @@ import json
 import pytest
 from pathlib import Path
 
-sys.path.insert(0, str(Path(r"{src_dir.resolve()}")))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 
 from agent import run_agent, KnowledgeDocumentAgent
 
 
 @pytest.fixture
 def docs_dir():
-    return Path(r"{fixtures_dir.resolve()}")
+    return Path(__file__).resolve().parent.parent / "fixtures"
 
 
 def test_knowledge_corpus_ingestion(docs_dir):
@@ -152,19 +152,19 @@ import pytest
 from pathlib import Path
 
 # Add src to sys.path
-sys.path.insert(0, str(Path(r"{src_dir.resolve()}")))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 
 from agent import run_agent, DataAnomalyAnalyzer
 
 
 @pytest.fixture
 def clean_csv():
-    return Path(r"{fixtures_dir.resolve()}") / "clean_sample.csv"
+    return Path(__file__).resolve().parent.parent / "fixtures" / "clean_sample.csv"
 
 
 @pytest.fixture
 def anomalous_csv():
-    return Path(r"{fixtures_dir.resolve()}") / "anomalous_sample.csv"
+    return Path(__file__).resolve().parent.parent / "fixtures" / "anomalous_sample.csv"
 
 
 def test_clean_dataset_analysis(clean_csv):

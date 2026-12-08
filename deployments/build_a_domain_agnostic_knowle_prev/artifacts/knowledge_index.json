@@ -148,10 +148,26 @@
       "text": "9,102.00,active,Amsterdam"
     }
   ],
-  "indexed_at": "2026-12-08T02:21:17.226039+00:00",
+  "indexed_at": "2026-12-08T06:31:29.809756+00:00",
   "query_result": {
-    "status": "INSUFFICIENT_GROUNDED_EVIDENCE",
-    "citations": [],
-    "answer": "No matching grounded evidence found."
+    "status": "GROUNDED_ANSWER",
+    "citations": [
+      {
+        "ref": "sample_policy.md#L4",
+        "quote": "- All automated document indexing must enforce a $0.00 external API spend ceiling.",
+        "match_score": 2
+      },
+      {
+        "ref": "sample_policy.md#L1",
+        "quote": "# Enterprise Knowledge Policy",
+        "match_score": 1
+      },
+      {
+        "ref": "sample_policy.md#L3",
+        "quote": "## Spend & Privacy Rules",
+        "match_score": 1
+      }
+    ],
+    "answer": "[sample_policy.md#L4] - All automated document indexing must enforce a $0.00 external API spend ceiling. | [sample_policy.md#L1] # Enterprise Knowledge Policy | [sample_policy.md#L3] ## Spend & Privacy Rules"
   }
 }

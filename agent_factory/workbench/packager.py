@@ -43,11 +43,12 @@ class ReleasePackager:
             shutil.rmtree(staging_dir)
         staging_dir.mkdir(parents=True, exist_ok=True)
 
-        # 1. Copy source files, fixtures, tests
+        # 1. Copy source files, fixtures, tests (exclude __pycache__ / *.pyc for clean checksums)
         import shutil
-        shutil.copytree(workspace_dirs["src"], staging_dir / "src")
-        shutil.copytree(workspace_dirs["tests"], staging_dir / "tests")
-        shutil.copytree(workspace_dirs["fixtures"], staging_dir / "fixtures")
+        ignore_cache = shutil.ignore_patterns("__pycache__", "*.pyc")
+        shutil.copytree(workspace_dirs["src"], staging_dir / "src", ignore=ignore_cache)
+        shutil.copytree(workspace_dirs["tests"], staging_dir / "tests", ignore=ignore_cache)
+        shutil.copytree(workspace_dirs["fixtures"], staging_dir / "fixtures", ignore=ignore_cache)
 
         # 2. Write frozen agent.yaml
         with open(staging_dir / "agent.yaml", "w", encoding="utf-8") as f:
@@ -63,7 +64,7 @@ class ReleasePackager:
             f.write(f"""# Rollback Instructions for {spec.agent_id} v{spec.version}
 To revert this release:
 1. Halt active process running {spec.agent_id}.
-2. Run `factory rollback {spec.agent_id}` to restore the previous active package.
+2. Run `python -m agent_factory.cli rollback {spec.agent_id}` to restore the previous active package.
 3. Verify state integrity.
 """)
 

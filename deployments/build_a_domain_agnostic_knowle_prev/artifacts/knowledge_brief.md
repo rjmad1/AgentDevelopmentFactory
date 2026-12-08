@@ -1,5 +1,5 @@
 # Domain-Agnostic Knowledge Document Brief
-**Agent ID:** `build_a_domain_agnostic_knowle` | **Indexed At:** 2026-12-08T02:21:17.226039+00:00
+**Agent ID:** `build_a_domain_agnostic_knowle` | **Indexed At:** 2026-12-08T06:31:29.809756+00:00
 
 ## 1. Corpus Overview
 - **Total Documents:** 4
@@ -24,4 +24,7 @@
 - **paris** (2 occurrences)
 
 ## 4. Grounded Query Result
-- **Status:** `INSUFFICIENT_GROUNDED_EVIDENCE`
+- **Status:** `GROUNDED_ANSWER`
+- `[sample_policy.md#L4]`: - All automated document indexing must enforce a $0.00 external API spend ceiling.
+- `[sample_policy.md#L1]`: # Enterprise Knowledge Policy
+- `[sample_policy.md#L3]`: ## Spend & Privacy Rules
