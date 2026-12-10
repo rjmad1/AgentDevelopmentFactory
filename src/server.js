@@ -474,17 +474,32 @@ zero_spend_ceiling_usd: 0.00`;
       return;
     }
 
+    // Helper to extract authoritative risk_tier from workspace agent.yaml / guardrails.yaml
+    const readWorkspaceRiskTier = (wsDir) => {
+      for (const fname of ['guardrails.yaml', 'agent.yaml']) {
+        const fp = path.join(wsDir, fname);
+        if (fs.existsSync(fp)) {
+          const m = fs.readFileSync(fp, 'utf-8').match(/risk_tier:\s*['"]?(T[0-3])['"]?/i);
+          if (m) return m[1].toUpperCase();
+        }
+      }
+      return null;
+    };
+
     // POST /api/sec-evals
     if (pathname === '/api/sec-evals' && method === 'POST') {
       try {
         const body = await readJsonBody(req);
         let manifestPath = body.manifestPath ? resolveRequestManifestPath(body.manifestPath, projectRoot, storeDir) : null;
         let runtimeTranscript = null;
+        let effectiveTier = body.riskTier || 'T1';
         if (body.projectId) {
           const wsDir = path.resolve(projectRoot, 'workspaces', String(body.projectId));
           assertRealFsContainment(path.join(projectRoot, 'workspaces'), wsDir);
           const wsManifest = path.join(wsDir, 'manifest.json');
           if (fs.existsSync(wsManifest)) manifestPath = wsManifest;
+          const wsTier = readWorkspaceRiskTier(wsDir);
+          if (wsTier) effectiveTier = wsTier;
           const wsTraces = path.join(wsDir, 'evidence', 'raw_traces.jsonl');
           if (fs.existsSync(wsTraces)) {
             try {
@@ -495,7 +510,7 @@ zero_spend_ceiling_usd: 0.00`;
           }
         }
         const secResult = runAdversarialSecuritySuite({
-          riskTier: body.riskTier || 'T1',
+          riskTier: effectiveTier,
           manifestPath,
           runtimeTranscript,
         });
@@ -516,12 +531,15 @@ zero_spend_ceiling_usd: 0.00`;
         let regressionPassed = null;
         let rollbackReady = null;
         let runtimeTranscript = null;
+        let effectiveTier = body.riskTier || 'T1';
 
         if (body.projectId) {
           const wsDir = path.resolve(projectRoot, 'workspaces', String(body.projectId));
           assertRealFsContainment(path.join(projectRoot, 'workspaces'), wsDir);
           const wsManifest = path.join(wsDir, 'manifest.json');
           if (fs.existsSync(wsManifest)) manifestPath = wsManifest;
+          const wsTier = readWorkspaceRiskTier(wsDir);
+          if (wsTier) effectiveTier = wsTier;
           const wsEvalReport = path.join(wsDir, 'evidence', 'evaluation_report.json');
           if (fs.existsSync(wsEvalReport)) {
             try {
@@ -530,6 +548,7 @@ zero_spend_ceiling_usd: 0.00`;
                 passed: Boolean(rep.passed),
                 efficacy: typeof rep.efficacy === 'number' ? rep.efficacy : 0,
                 reliability: typeof rep.efficacy === 'number' ? rep.efficacy : 0,
+                sample_size: typeof rep.sample_size === 'number' ? rep.sample_size : 1,
                 efficiency: rep.efficiency || { cost_usd: 0.0 },
               };
               regressionPassed = Boolean(rep.passed);
@@ -553,7 +572,7 @@ zero_spend_ceiling_usd: 0.00`;
         }
 
         const gatesResult = evaluateReleaseGates({
-          riskTier: body.riskTier || 'T1',
+          riskTier: effectiveTier,
           humanReviewConfirmed: Boolean(body.humanReviewConfirmed),
           retryAttempt: Number(body.retryAttempt || 0),
           manifestPath,
@@ -710,7 +729,10 @@ zero_spend_ceiling_usd: 0.00`;
           },
         });
 
-        sendJson(res, 200, judgeReport);
+        sendJson(res, 200, {
+          ...judgeReport,
+          compositeScore: judgeReport.decision?.compositeScore ?? null,
+        });
       } catch (err) {
         const status = err.message && err.message.includes('PATH_TRAVERSAL_DETECTED') ? 403 : 400;
         sendJson(res, status, { error: err.message });

@@ -155,6 +155,7 @@ test.describe('ADF Comprehensive Remediation Acceptance Suite', () => {
     const jJudge = await judgeRes.json();
     expect(jJudge.status).toBe('PASSED');
     expect(jJudge.promoted).toBe(true);
+    expect(typeof jJudge.compositeScore).toBe('number');
 
     const gatesUnbuilt = await request.post('/api/eval-gates', {
       data: { riskTier: 'T2', humanReviewConfirmed: false },
@@ -167,16 +168,20 @@ test.describe('ADF Comprehensive Remediation Acceptance Suite', () => {
     expect(jSecUnbuilt.notRunCount).toBeGreaterThan(0);
     expect(jSecUnbuilt.passed).toBe(false);
 
-    const secBuilt = await request.post('/api/sec-evals', { data: { projectId: j1.projectId, riskTier: 'T2' } });
+    const secBuilt = await request.post('/api/sec-evals', { data: { projectId: j1.projectId, riskTier: 'T1' } });
     const jSecBuilt = await secBuilt.json();
     expect(jSecBuilt.passed).toBe(true);
     expect(jSecBuilt.passedCount).toBe(10);
+    expect(jSecBuilt.riskTier).toBe('T2');
+    expect(jSecBuilt.findings[0].secId).toBe('SEC-01');
 
     const gatesRes = await request.post('/api/eval-gates', {
-      data: { projectId: j1.projectId, riskTier: 'T2', humanReviewConfirmed: true },
+      data: { projectId: j1.projectId, riskTier: 'T1', humanReviewConfirmed: true },
     });
     const jGates = await gatesRes.json();
     expect(jGates.passedGatesCount).toBe(9);
     expect(jGates.promotionGranted).toBe(true);
+    expect(jGates.riskTier).toBe('T2');
+    expect(jGates.gates[1].evidenceRef).toBeTruthy();
   });
 });

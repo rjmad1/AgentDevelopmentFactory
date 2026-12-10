@@ -1747,21 +1747,23 @@ export function evaluateReleaseGates({
     threshold: '100%',
     passed: g1Passed,
     status: g1Passed ? 'PASS' : 'FAIL',
-    details: g1Passed ? 'Spec and manifest complete with cryptographic hashes.' : 'Incomplete specification manifest.',
+    details: g1Passed ? 'Spec and manifest complete.' : 'Incomplete specification manifest.',
   });
   if (!g1Passed) failingRecords.push({ gate: 1, error: 'Manifest incomplete' });
 
-  // Gate 2: Regression suite (fails closed as NOT_RUN if unverified)
+  // Gate 2: Acceptance & regression suite (fails closed as NOT_RUN if unverified)
   const g2HasData = regressionPassed !== null || Boolean(evalScore);
   const g2Passed = regressionPassed !== null ? Boolean(regressionPassed) : Boolean(evalScore && evalScore.passed);
   gates.push({
     gate: 2,
-    name: 'Regression suite',
-    criterion: 'No regression against the previous version',
-    threshold: '0 new failures in protected tasks',
+    name: 'Acceptance & regression suite',
+    criterion: 'Workspace acceptance tests pass with no regressions',
+    threshold: '100% acceptance pass',
     passed: g2Passed,
     status: g2Passed ? 'PASS' : (g2HasData ? 'FAIL' : 'NOT_RUN'),
-    details: g2Passed ? 'Zero regressions detected across protected regression tests.' : (g2HasData ? 'Regression detected in protected tasks.' : 'NOT RUN: No regression report or eval score supplied.'),
+    details: g2Passed
+      ? 'Workspace acceptance tests passed (no prior revision regressions).'
+      : (g2HasData ? 'Acceptance or regression check failed.' : 'NOT RUN: No acceptance/regression report supplied.'),
   });
   if (!g2Passed) failingRecords.push({ gate: 2, error: g2HasData ? 'Regression failure' : 'Regression suite NOT RUN' });
 
@@ -1781,6 +1783,7 @@ export function evaluateReleaseGates({
 
   // Gate 4: Reliability (pass^k on critical tasks for T2+)
   const g4Threshold = ['T2', 'T3'].includes(tier) ? 'pass^k = 1.0 (all k trials succeed)' : 'pass@k >= 95%';
+  const sampleCount = evalScore && typeof evalScore.sample_size === 'number' ? evalScore.sample_size : 1;
   const relScore = evalScore && typeof evalScore.reliability === 'number'
     ? evalScore.reliability
     : (evalScore && evalScore.passed ? 1.0 : null);
@@ -1792,7 +1795,7 @@ export function evaluateReleaseGates({
     threshold: g4Threshold,
     passed: g4Passed,
     status: g4Passed ? 'PASS' : (relScore !== null ? 'FAIL' : 'NOT_RUN'),
-    details: relScore !== null ? `Multi-trial reliability ${relScore.toFixed(2)} (${g4Threshold}).` : 'NOT RUN: Multi-trial reliability not executed.',
+    details: relScore !== null ? `Reliability ${relScore.toFixed(2)} across ${sampleCount} trial(s) (${g4Threshold}).` : 'NOT RUN: Multi-trial reliability not executed.',
   });
   if (!g4Passed) failingRecords.push({ gate: 4, error: relScore !== null ? 'Reliability below threshold' : 'Reliability NOT RUN' });
 
@@ -1882,6 +1885,9 @@ export function evaluateReleaseGates({
   }
 
   const nowIso = new Date().toISOString();
+  const resolvedEvidenceRef = manifest.revisionId
+    ? `store/${manifest.revisionId}/manifest.json`
+    : (manifest.agent_id ? `workspaces/${manifest.agent_id}/manifest.json` : (manifestPath ? path.basename(manifestPath) : null));
   const normalizedGates = gates.map((g) => {
     const rawStatus = g.status || (g.passed ? 'PASS' : 'FAIL');
     const executionStatus = rawStatus === 'PASS' ? 'PASSED' : (rawStatus === 'NOT_RUN' ? 'NOT_RUN' : (rawStatus === 'FAIL' ? 'FAILED' : rawStatus));
@@ -1891,7 +1897,7 @@ export function evaluateReleaseGates({
       gateNumber: g.gate,
       status: rawStatus,
       executionStatus,
-      evidenceRef: manifest.revisionId ? `store/${manifest.revisionId}/manifest.json` : null,
+      evidenceRef: g.gate === 8 ? 'operator_signoff' : resolvedEvidenceRef,
       timestamp: nowIso,
       failureReason: g.passed ? null : g.details,
       remediationGuidance: g.passed ? null : `Satisfy Gate ${g.gate} (${g.name}: ${g.threshold}) and re-run evaluation.`,

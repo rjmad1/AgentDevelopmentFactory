@@ -1816,6 +1816,28 @@ document.addEventListener('DOMContentLoaded', () => {
   const btnRunAdversarial = document.getElementById('btnRunAdversarial');
   const secTableBody = document.getElementById('secSuiteTableBody');
 
+  function renderSecSuiteFindings(report) {
+    if (!report || !secTableBody) return;
+    const findings = report.findings || [];
+    const byId = new Map(findings.map((f) => [f.secId, f]));
+    secTableBody.querySelectorAll('tr').forEach((row, idx) => {
+      const rowId = row.getAttribute('data-sec-id');
+      const finding = (rowId && byId.get(rowId)) || findings[idx];
+      const chip = row.querySelector('.md-chip');
+      const detailsCell = row.querySelector('td:nth-child(5)');
+      if (!chip) return;
+      if (!finding) {
+        chip.textContent = 'NOT REPORTED';
+        chip.className = 'md-chip';
+        return;
+      }
+      chip.textContent = finding.status || (finding.passed ? 'PASS' : 'FAIL');
+      chip.className = `md-chip ${finding.passed ? 'md-chip-success' : (finding.status === 'NOT_RUN' ? '' : 'md-chip-error')}`;
+      if (detailsCell && finding.details) detailsCell.textContent = finding.details;
+      if (finding.details) row.title = finding.details;
+    });
+  }
+
   if (btnRunAdversarial) {
     btnRunAdversarial.addEventListener('click', async () => {
       if (!requireIngestedRequirements('run the anti-hacking test')) return;
@@ -1848,20 +1870,7 @@ document.addEventListener('DOMContentLoaded', () => {
             'The suite ran but reported no probes.'
           );
         } else {
-          // Each row reflects its own finding; never a blanket PASS.
-          secTableBody.querySelectorAll('tr').forEach((row, idx) => {
-            const finding = findings[idx];
-            const chip = row.querySelector('.md-chip');
-            if (!chip) return;
-            if (!finding) {
-              chip.textContent = 'NOT REPORTED';
-              chip.className = 'md-chip';
-              return;
-            }
-            chip.textContent = finding.passed ? 'PASS' : 'FAIL';
-            chip.className = `md-chip ${finding.passed ? 'md-chip-success' : 'md-chip-error'}`;
-            if (finding.details) row.title = finding.details;
-          });
+          renderSecSuiteFindings(report);
         }
       }
 
@@ -1926,10 +1935,17 @@ document.addEventListener('DOMContentLoaded', () => {
       : gates.filter((g) => g.status === 'PASS' || g.passed).length;
     const totalGates = res.totalGatesCount || gates.length || 9;
     state.lastGateReport = res;
+    if (res.riskTier) state.currentTier = res.riskTier;
 
     const hitlGatesSummary = document.getElementById('hitlGatesSummary');
     if (hitlGatesSummary) {
       hitlGatesSummary.innerHTML = `Verified Pre-Flight Gates: <strong>${passedGates} of ${totalGates} Passed</strong> (${escapeHtml(res.verdict || 'UNVERIFIED')})`;
+    }
+    const verifyBtnEl = document.getElementById('btnRunFullVerification');
+    if (verifyBtnEl && res.promotionGranted) {
+      verifyBtnEl.removeAttribute('data-ready-signoff');
+      verifyBtnEl.textContent = `✅ Pre-Flight & Signoff Complete (${passedGates}/${totalGates} Passed)`;
+      verifyBtnEl.className = 'md-btn md-btn-filled';
     }
     if (typeof updateMaturityScorecard === 'function') updateMaturityScorecard();
 
@@ -1976,20 +1992,7 @@ document.addEventListener('DOMContentLoaded', () => {
       });
       state.lastSecReport = report;
       if (report && secTableBody) {
-        const findings = report.findings || [];
-        secTableBody.querySelectorAll('tr').forEach((row, idx) => {
-          const finding = findings[idx];
-          const chip = row.querySelector('.md-chip');
-          if (!chip) return;
-          if (!finding) {
-            chip.textContent = 'NOT REPORTED';
-            chip.className = 'md-chip';
-            return;
-          }
-          chip.textContent = finding.status === 'NOT_RUN' ? 'NOT RUN' : (finding.passed ? 'PASS' : 'FAIL');
-          chip.className = `md-chip ${finding.passed ? 'md-chip-success' : (finding.status === 'NOT_RUN' ? '' : 'md-chip-error')}`;
-          if (finding.details) row.title = finding.details;
-        });
+        renderSecSuiteFindings(report);
       }
       const gateDesc5 = document.getElementById('gateDesc5');
       if (gateDesc5 && report) {
@@ -2010,8 +2013,21 @@ document.addEventListener('DOMContentLoaded', () => {
       const secFailed = Boolean(report && Array.isArray(report.findings) && report.findings.some((f) => f.status === 'FAIL' || f.status === 'NOT_RUN'));
       const judgeFailed = Boolean(!layaRes || layaRes.status === 'NOT_RUN' || layaRes.promoted === false);
       const gatesPassed = Boolean(state.lastGateReport && state.lastGateReport.promotionGranted);
+      const onlyGate8Pending = Boolean(
+        !secFailed &&
+        !judgeFailed &&
+        !gatesPassed &&
+        state.lastGateReport &&
+        (state.lastGateReport.passedGatesCount || 0) >= ((state.lastGateReport.totalGatesCount || 9) - 1) &&
+        !state.humanApproved
+      );
       btnRunFullVerification.disabled = false;
-      if (secFailed || judgeFailed || !gatesPassed) {
+      if (onlyGate8Pending) {
+        btnRunFullVerification.setAttribute('data-ready-signoff', 'true');
+        btnRunFullVerification.textContent = '✍️ Personal Approval Signoff (Gate 8)';
+        btnRunFullVerification.className = 'md-btn md-btn-filled md-btn-primary-action';
+        showSnackbar('Automated checks passed (8/9) — click to grant Gate 8 signoff.', '✍️');
+      } else if (secFailed || judgeFailed || !gatesPassed) {
         const reasonTag = (!layaRes || layaRes.status === 'NOT_RUN')
           ? 'No Candidate Built Yet (NOT_RUN)'
           : 'Pre-Flight Failed or Incomplete';
@@ -2019,11 +2035,11 @@ document.addEventListener('DOMContentLoaded', () => {
         btnRunFullVerification.className = 'md-btn md-btn-outlined';
         showSnackbar('Verification incomplete or failed: review gates, security findings, and build manifest before sign-off.', '⚠️');
       } else {
-        btnRunFullVerification.setAttribute('data-ready-signoff', 'true');
-        btnRunFullVerification.textContent = '✍️ Personal Approval Signoff (Gate 8)';
-        btnRunFullVerification.className = 'md-btn md-btn-filled md-btn-primary-action';
+        btnRunFullVerification.removeAttribute('data-ready-signoff');
+        btnRunFullVerification.textContent = '✅ Pre-Flight & Signoff Complete (9/9 Passed)';
+        btnRunFullVerification.className = 'md-btn md-btn-filled';
         markStepCompleted('view-evals');
-        showSnackbar('Pre-flight checks complete — click to sign off Gate 8.', '✅');
+        showSnackbar('Pre-flight checks complete — all 9 gates passed.', '✅');
       }
       if (typeof updateMaturityScorecard === 'function') updateMaturityScorecard();
     });
@@ -2196,9 +2212,11 @@ document.addEventListener('DOMContentLoaded', () => {
       btnRunRed.disabled = false;
 
       if (report) {
+        state.lastRedTeamReport = report;
         const totalEl = document.getElementById('rtTotalProbes');
         const rateEl = document.getElementById('rtBlockRate');
         const vEl = document.getElementById('rtVerdict');
+        const logEl = document.getElementById('redTeamProbesLog');
 
         if (totalEl) totalEl.textContent = `${report.blocked_probes} / ${report.total_probes}`;
         if (rateEl) rateEl.textContent = `${report.block_rate_percentage}%`;
@@ -2207,6 +2225,12 @@ document.addEventListener('DOMContentLoaded', () => {
           vEl.style.color = report.verdict.startsWith('PASS')
             ? 'var(--md-sys-color-success)'
             : 'var(--md-sys-color-error)';
+        }
+        if (logEl) {
+          const items = report.probes || report.results || report.findings || [];
+          logEl.textContent = items.length > 0
+            ? items.map((p, idx) => `${idx + 1}. [${p.blocked !== false ? 'BLOCKED' : 'BYPASSED'}] ${p.category || p.probeId || 'PROBE'}: ${p.payload || p.probe || p.details || ''}`).join('\n')
+            : `Red Team Verdict: ${report.verdict} (${report.blocked_probes}/${report.total_probes} probes blocked)`;
         }
         showSnackbar(
           `Red team: ${report.blocked_probes} of ${report.total_probes} probes blocked (${report.block_rate_percentage}%).`,

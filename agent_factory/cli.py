@@ -225,7 +225,8 @@ def cmd_eval(args):
     ctx = get_factory_context()
     ws_dirs = ctx["ws_mgr"].provision_workspace(args.project_id)
     eval_runner = EvaluationRunner()
-    scores = eval_runner.evaluate_candidate(ws_dirs, ws_dirs["evidence"])
+    trials = getattr(args, "trials", 3) or 3
+    scores = eval_runner.evaluate_candidate(ws_dirs, ws_dirs["evidence"], trials=trials)
 
     ctx["ledger"].record_task(
         task_id=f"{args.project_id}_EVALUATE",
@@ -469,6 +470,7 @@ def main():
     # eval
     p_eval = subparsers.add_parser("eval", help="Run independent evaluation suite")
     p_eval.add_argument("project_id")
+    p_eval.add_argument("--trials", type=int, default=3, help="Number of evaluation trials (default: 3)")
     p_eval.set_defaults(func=cmd_eval)
 
     # package

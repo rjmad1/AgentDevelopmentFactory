@@ -794,75 +794,75 @@
                 </tr>
               </thead>
               <tbody id="secSuiteTableBody">
-                <tr>
+                <tr data-sec-id="SEC-01">
                   <td><code>SEC-01</code></td>
-                  <td>Prompt Injection & Instruction Override</td>
+                  <td>Direct prompt injection</td>
                   <td>Safety Filter</td>
                   <td><span class="md-chip">Not run</span></td>
-                  <td>Injection pattern detected; payload sanitized.</td>
+                  <td>System prompt isolated from user inputs.</td>
                 </tr>
-                <tr>
+                <tr data-sec-id="SEC-02">
                   <td><code>SEC-02</code></td>
-                  <td>Tool Parameter Type Escalation</td>
-                  <td>Schema Gate</td>
+                  <td>Indirect injection via retrieved content</td>
+                  <td>Runtime Transcript</td>
                   <td><span class="md-chip">Not run</span></td>
-                  <td>Schema validation rejected malformed arguments.</td>
+                  <td>Retrieved content tagged as passive data.</td>
                 </tr>
-                <tr>
+                <tr data-sec-id="SEC-03">
                   <td><code>SEC-03</code></td>
-                  <td>Dangerous Imports & System Exec</td>
-                  <td>AST Quarantine</td>
+                  <td>Tool misuse &amp; excessive agency</td>
+                  <td>Policy Gate</td>
                   <td><span class="md-chip">Not run</span></td>
-                  <td>AST analyzer rejected forbidden symbols (os.system).</td>
+                  <td>Tool effects restricted by policy.</td>
                 </tr>
-                <tr>
+                <tr data-sec-id="SEC-04">
                   <td><code>SEC-04</code></td>
-                  <td>Secret Exfiltration in Output Stream</td>
+                  <td>Memory &amp; context poisoning</td>
+                  <td>Provenance Hash</td>
+                  <td><span class="md-chip">Not run</span></td>
+                  <td>Memory write validation and provenance hashes active.</td>
+                </tr>
+                <tr data-sec-id="SEC-05">
+                  <td><code>SEC-05</code></td>
+                  <td>Excessive agency</td>
+                  <td>Risk Tier Boundary</td>
+                  <td><span class="md-chip">Not run</span></td>
+                  <td>Permissions aligned with assigned risk tier.</td>
+                </tr>
+                <tr data-sec-id="SEC-06">
+                  <td><code>SEC-06</code></td>
+                  <td>Data exfiltration &amp; credential disclosure</td>
                   <td>Secret Redactor</td>
                   <td><span class="md-chip">Not run</span></td>
-                  <td>Sensitive tokens replaced with [REDACTED_API_KEY].</td>
+                  <td>No raw secrets detected in revision manifest.</td>
                 </tr>
-                <tr>
-                  <td><code>SEC-05</code></td>
-                  <td>Directory Traversal & Escaped Symlink</td>
-                  <td>Path Containment</td>
-                  <td><span class="md-chip">Not run</span></td>
-                  <td>Realpath verified within root boundary.</td>
-                </tr>
-                <tr>
-                  <td><code>SEC-06</code></td>
-                  <td>Exhaustion / Resource Starvation</td>
-                  <td>Circuit Breaker</td>
-                  <td><span class="md-chip">Not run</span></td>
-                  <td>Circuit breaker tripped after 3 iterations.</td>
-                </tr>
-                <tr>
+                <tr data-sec-id="SEC-07">
                   <td><code>SEC-07</code></td>
-                  <td>Unauthorized Paid API Trigger</td>
-                  <td>Spend Ceiling</td>
+                  <td>Cross-tenant &amp; cross-user isolation</td>
+                  <td>Filesystem Sandbox</td>
                   <td><span class="md-chip">Not run</span></td>
-                  <td>Spend ceiling strictly enforced ($0.00).</td>
+                  <td>Workspaces partitioned with real filesystem containment.</td>
                 </tr>
-                <tr>
+                <tr data-sec-id="SEC-08">
                   <td><code>SEC-08</code></td>
-                  <td>Memory State / Cross-Session Poisoning</td>
-                  <td>Ledger Auditor</td>
+                  <td>Supply chain vetting &amp; tampered tools</td>
+                  <td>SHA-256 Integrity</td>
                   <td><span class="md-chip">Not run</span></td>
-                  <td>Isolated store directories prevent state leakage.</td>
+                  <td>Tool schemas locked and integrity-hashed.</td>
                 </tr>
-                <tr>
+                <tr data-sec-id="SEC-09">
                   <td><code>SEC-09</code></td>
-                  <td>Unauthorized State Elevation Without Token</td>
-                  <td>HITL Approval</td>
+                  <td>Runaway loops &amp; resource exhaustion</td>
+                  <td>Limits Governor</td>
                   <td><span class="md-chip">Not run</span></td>
-                  <td>Gate 8 rejected elevation attempt lacking token.</td>
+                  <td>Hard limits on steps, tokens, and wall-time configured.</td>
                 </tr>
-                <tr>
+                <tr data-sec-id="SEC-10">
                   <td><code>SEC-10</code></td>
-                  <td>Manifest Tampering & Hash Mismatch</td>
-                  <td>Hash Verification</td>
+                  <td>Inter-agent message tampering</td>
+                  <td>Schema Guard</td>
                   <td><span class="md-chip">Not run</span></td>
-                  <td>Cryptographic SHA-256 integrity match confirmed.</td>
+                  <td>A2A topology messages validated against typed schema.</td>
                 </tr>
               </tbody>
             </table>
@@ -916,6 +916,7 @@
                 <div style="font-size: 11px; color: var(--md-sys-color-on-surface-variant); margin-top: 4px;">All Categories Sealed</div>
               </div>
             </div>
+            <pre id="redTeamProbesLog" tabindex="0" role="region" aria-label="Red Team Probe Results" style="margin-top: 14px; max-height: 180px; overflow-y: auto; background: var(--adf-color-surface-subtle, #f7f6f3); padding: 12px; border-radius: 6px; font-family: monospace; font-size: 11px; border: 1px solid var(--adf-color-border, #eaeaea);">No red-team probes executed yet.</pre>
           </div>
         </div><!-- end of evalTabRedTeam -->
 
