@@ -198,6 +198,7 @@ Deterministic Acceptance Test Suite for Generated Nginx 5xx Log Parser.
 
 import sys
 import csv
+import pytest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
@@ -221,6 +222,25 @@ def test_regex_5xx_aggregation_zero_llm(tmp_path):
         rows = list(csv.reader(f))
     assert rows[0] == ["hour_bucket", "http_5xx_count"]
     assert len(rows) == 3
+
+
+def test_clean_logs_produce_zero_5xx(tmp_path):
+    clean_log = tmp_path / "clean.log"
+    clean_log.write_text(
+        '127.0.0.1 - - [10/Dec/2026:12:00:00 +0000] "GET /ok HTTP/1.1" 200 64\\n',
+        encoding="utf-8",
+    )
+    parser = NginxLogParserAgent()
+    parsed = parser.parse_log_file(clean_log)
+    assert parsed["total_5xx"] == 0
+    assert parsed["hourly_5xx"] == {}
+    assert parsed["llm_calls_made"] == 0
+
+
+def test_missing_log_file_raises(tmp_path):
+    parser = NginxLogParserAgent()
+    with pytest.raises(FileNotFoundError):
+        parser.parse_log_file(tmp_path / "missing.log")
 '''
             with open(test_file, "w", encoding="utf-8", newline="\n") as f:
                 f.write(content)

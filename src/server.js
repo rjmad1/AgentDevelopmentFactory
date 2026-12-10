@@ -478,10 +478,26 @@ zero_spend_ceiling_usd: 0.00`;
     if (pathname === '/api/sec-evals' && method === 'POST') {
       try {
         const body = await readJsonBody(req);
-        const manifestPath = resolveRequestManifestPath(body.manifestPath, projectRoot, storeDir);
+        let manifestPath = body.manifestPath ? resolveRequestManifestPath(body.manifestPath, projectRoot, storeDir) : null;
+        let runtimeTranscript = null;
+        if (body.projectId) {
+          const wsDir = path.resolve(projectRoot, 'workspaces', String(body.projectId));
+          assertRealFsContainment(path.join(projectRoot, 'workspaces'), wsDir);
+          const wsManifest = path.join(wsDir, 'manifest.json');
+          if (fs.existsSync(wsManifest)) manifestPath = wsManifest;
+          const wsTraces = path.join(wsDir, 'evidence', 'raw_traces.jsonl');
+          if (fs.existsSync(wsTraces)) {
+            try {
+              runtimeTranscript = fs.readFileSync(wsTraces, 'utf-8').trim().split('\n').filter(Boolean).map((l) => JSON.parse(l));
+            } catch {
+              runtimeTranscript = null;
+            }
+          }
+        }
         const secResult = runAdversarialSecuritySuite({
           riskTier: body.riskTier || 'T1',
           manifestPath,
+          runtimeTranscript,
         });
         sendJson(res, 200, secResult);
       } catch (err) {
@@ -495,7 +511,7 @@ zero_spend_ceiling_usd: 0.00`;
     if (pathname === '/api/eval-gates' && method === 'POST') {
       try {
         const body = await readJsonBody(req);
-        let manifestPath = resolveRequestManifestPath(body.manifestPath, projectRoot, storeDir);
+        let manifestPath = body.manifestPath ? resolveRequestManifestPath(body.manifestPath, projectRoot, storeDir) : null;
         let evalScore = null;
         let regressionPassed = null;
         let rollbackReady = null;
@@ -659,6 +675,27 @@ zero_spend_ceiling_usd: 0.00`;
           codeStr,
           constraints: Array.isArray(body.constraints) ? body.constraints : [],
         });
+
+        if (targetDir) {
+          const evalRepPath = path.join(targetDir, 'evidence', 'evaluation_report.json');
+          if (fs.existsSync(evalRepPath)) {
+            try {
+              const rep = JSON.parse(fs.readFileSync(evalRepPath, 'utf-8'));
+              if (rep.passed === false || (typeof rep.efficacy === 'number' && rep.efficacy < 0.95)) {
+                const eff = typeof rep.efficacy === 'number' ? rep.efficacy : 0.0;
+                judgeReport.rubrics.instruction.score = Math.min(judgeReport.rubrics.instruction.score, eff);
+                judgeReport.rubrics.instruction.passed = false;
+                judgeReport.rubrics.instruction.findings.push(`Candidate workspace failed evaluation suite (${rep.verdict || 'FAILED_QUALITY_GATES'}, efficacy=${eff}).`);
+                judgeReport.decision.compositeScore = Math.min(judgeReport.decision.compositeScore, eff);
+                judgeReport.decision.verdict = 'REJECTED';
+                judgeReport.promoted = false;
+                judgeReport.status = 'FAILED';
+              }
+            } catch {
+              // ignore corrupt report
+            }
+          }
+        }
 
         appendAuditEvent(storeDir, {
           projectId: projId,

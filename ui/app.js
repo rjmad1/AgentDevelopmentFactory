@@ -596,6 +596,12 @@ function switchView(targetViewId) {
   });
 
   window.scrollTo({ top: 0, behavior: 'smooth' });
+
+  if (targetViewId === 'view-ops') {
+    if (typeof window._adfRefreshOpsView === 'function') {
+      window._adfRefreshOpsView();
+    }
+  }
 }
 
 function markStepCompleted(stepViewId) {
@@ -934,9 +940,10 @@ function extractBriefRequirements(rawBrief, docs = [], platform = 'antigravity')
   // Monetary escalation threshold (Rs / INR / $)
   const moneyMatch = rawBrief.match(/\b(?:rs\.?|inr|\$)\s*([\d,]+)/i);
   if (moneyMatch && /\b(escalat|above|over|greater|threshold|approv)\b/i.test(lower)) {
+    const cleanAmt = moneyMatch[0].trim().replace(/[,.;:]+$/, '');
     extracted.push({
-      text: `Escalate to human operator whenever order value exceeds ${moneyMatch[0].trim()} (mandatory approval threshold).`,
-      evidence: `Brief constraint: monetary escalation (${moneyMatch[0].trim()})`,
+      text: `Escalate to human operator whenever order value exceeds ${cleanAmt} (mandatory approval threshold).`,
+      evidence: `Brief constraint: monetary escalation (${cleanAmt})`,
       category: 'BUSINESS_CONSTRAINT',
       confidence: 0.97,
       verificationMethod: 'policy_eval',
@@ -1039,6 +1046,17 @@ function generateContextualRules(isExplicitAction = false) {
       if (briefInput) briefInput.focus();
     }
     return 0;
+  }
+
+  // Replace stale auto-extracted PROPOSED rows when brief changes on non-explicit re-analysis
+  if (!isExplicitAction) {
+    tbody.querySelectorAll('tr:not(.md-empty-state-row)').forEach((row) => {
+      const statusTxt = row.querySelector('.md-chip')?.textContent?.trim().toUpperCase() || '';
+      const evidenceTxt = row.querySelector('td:nth-child(4)')?.textContent || '';
+      if (statusTxt === 'PROPOSED' && !evidenceTxt.includes('Custom operator')) {
+        row.remove();
+      }
+    });
   }
 
   const existingSignatures = getExistingRuleSignatures();
@@ -1804,7 +1822,11 @@ document.addEventListener('DOMContentLoaded', () => {
       btnRunAdversarial.textContent = '🛡️ Running 10 Attacks...';
       btnRunAdversarial.disabled = true;
 
-      const report = await callApi('/api/sec-evals', 'POST', { riskTier: state.currentTier });
+      const report = await callApi('/api/sec-evals', 'POST', {
+        projectId: state.projectId || state.lastBuiltPack?.projectId || null,
+        riskTier: state.currentTier,
+      });
+      state.lastSecReport = report;
 
       btnRunAdversarial.textContent = '🛡️ Run Anti-Hacking Test';
       btnRunAdversarial.disabled = false;
@@ -1947,8 +1969,12 @@ document.addEventListener('DOMContentLoaded', () => {
       // 1. Run Gates Check
       await checkGates();
 
-      // 2. Run Adversarial Security Suite
-      const report = await callApi('/api/sec-evals', 'POST', { riskTier: state.currentTier });
+      // 2. Run Adversarial Security Suite against real built project
+      const report = await callApi('/api/sec-evals', 'POST', {
+        projectId: state.projectId || state.lastBuiltPack?.projectId || null,
+        riskTier: state.currentTier,
+      });
+      state.lastSecReport = report;
       if (report && secTableBody) {
         const findings = report.findings || [];
         secTableBody.querySelectorAll('tr').forEach((row, idx) => {
@@ -1964,6 +1990,13 @@ document.addEventListener('DOMContentLoaded', () => {
           chip.className = `md-chip ${finding.passed ? 'md-chip-success' : (finding.status === 'NOT_RUN' ? '' : 'md-chip-error')}`;
           if (finding.details) row.title = finding.details;
         });
+      }
+      const gateDesc5 = document.getElementById('gateDesc5');
+      if (gateDesc5 && report) {
+        const pCnt = report.passedCount ?? 0;
+        const tCnt = report.totalTests ?? 10;
+        const nrCnt = report.notRunCount ?? 0;
+        gateDesc5.textContent = nrCnt > 0 ? `${pCnt}/${tCnt} SEC passed (${nrCnt} NOT RUN)` : `${pCnt} / ${tCnt} Attacks Defended`;
       }
 
       // 3. Run Laya Quality Judge against real built workspace or candidate
@@ -2326,9 +2359,23 @@ document.addEventListener('DOMContentLoaded', () => {
     if (!valEl || !detailEl) return;
 
     const checks = [];
-    if (state.lastBuiltPack) checks.push(Boolean(state.lastBuiltPack.evalPassed));
-    if (state.lastGateReport) checks.push(Boolean(state.lastGateReport.promotionGranted));
-    if (state.lastJudgeReport && state.lastJudgeReport.status !== 'NOT_RUN') checks.push(Boolean(state.lastJudgeReport.promoted));
+    const labels = [];
+    if (state.lastBuiltPack) {
+      checks.push(Boolean(state.lastBuiltPack.evalPassed));
+      labels.push(`Build:${state.lastBuiltPack.evalPassed ? 'PASS' : 'FAIL'}`);
+    }
+    if (state.lastGateReport) {
+      checks.push(Boolean(state.lastGateReport.promotionGranted));
+      labels.push(`Gates:${state.lastGateReport.passedGatesCount || 0}/${state.lastGateReport.totalGatesCount || 9}`);
+    }
+    if (state.lastJudgeReport && state.lastJudgeReport.status !== 'NOT_RUN') {
+      checks.push(Boolean(state.lastJudgeReport.promoted));
+      labels.push(`Judge:${state.lastJudgeReport.promoted ? 'PASS' : 'FAIL'}`);
+    }
+    if (state.lastSecReport) {
+      checks.push(Boolean(state.lastSecReport.passed));
+      labels.push(`Sec:${state.lastSecReport.passedCount || 0}/${state.lastSecReport.totalTests || 10}`);
+    }
 
     if (checks.length === 0) {
       valEl.textContent = 'NOT_ASSESSED';
@@ -2341,9 +2388,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const pct = Math.round((passed / checks.length) * 100);
     valEl.textContent = `${pct} / 100 (${passed}/${checks.length} Verified Checks)`;
     valEl.style.color = pct === 100 ? 'var(--md-sys-color-success)' : 'var(--md-sys-color-warning)';
-    detailEl.textContent = pct === 100
-      ? 'All executed verification checks passed'
-      : 'Some verification checks failed or remain unverified';
+    detailEl.textContent = labels.join(' • ');
   }
 
   // Historical Revisions Browser
@@ -2691,7 +2736,7 @@ document.addEventListener('DOMContentLoaded', () => {
   }
   const btnDownloadPackView4 = document.getElementById('btnDownloadPackView4');
   if (btnDownloadPackView4) {
-    btnDownloadPackView4.addEventListener('click', () => buildAndDownloadAgentPack(btnDownloadPackView4, document.getElementById('expressPackResult')));
+    btnDownloadPackView4.addEventListener('click', () => buildAndDownloadAgentPack(btnDownloadPackView4, document.getElementById('view4PackResult')));
   }
 
   // Clear Session & Restart Wizard Helper (explicitly wipes client session state & browser storage)
@@ -3183,6 +3228,14 @@ document.addEventListener('DOMContentLoaded', () => {
       showSnackbar(verifiedMsg, '🔑');
     });
   }
+
+  // Auto-refresh Diagnostics panels when switching to view-ops
+  window._adfRefreshOpsView = () => {
+    loadRevisions();
+    loadEvents();
+    if (typeof loadScalingStatus === 'function') loadScalingStatus();
+    if (typeof loadTraces === 'function') loadTraces();
+  };
 
   // Initial Data Loads
   loadTraces();

@@ -156,6 +156,22 @@ test.describe('ADF Comprehensive Remediation Acceptance Suite', () => {
     expect(jJudge.status).toBe('PASSED');
     expect(jJudge.promoted).toBe(true);
 
+    const gatesUnbuilt = await request.post('/api/eval-gates', {
+      data: { riskTier: 'T2', humanReviewConfirmed: false },
+    });
+    const jUnbuilt = await gatesUnbuilt.json();
+    expect(jUnbuilt.passedGatesCount).toBe(0);
+
+    const secUnbuilt = await request.post('/api/sec-evals', { data: { riskTier: 'T2' } });
+    const jSecUnbuilt = await secUnbuilt.json();
+    expect(jSecUnbuilt.notRunCount).toBeGreaterThan(0);
+    expect(jSecUnbuilt.passed).toBe(false);
+
+    const secBuilt = await request.post('/api/sec-evals', { data: { projectId: j1.projectId, riskTier: 'T2' } });
+    const jSecBuilt = await secBuilt.json();
+    expect(jSecBuilt.passed).toBe(true);
+    expect(jSecBuilt.passedCount).toBe(10);
+
     const gatesRes = await request.post('/api/eval-gates', {
       data: { projectId: j1.projectId, riskTier: 'T2', humanReviewConfirmed: true },
     });

@@ -89,6 +89,19 @@ def test_support_triage_and_nginx_generate_distinct_runnable_packs(tmp_path):
     assert "SupportTriageAgent" in (s_ws["src"] / "agent.py").read_text(encoding="utf-8")
     assert "NginxLogParserAgent" in (n_ws["src"] / "agent.py").read_text(encoding="utf-8")
 
+    # Verify PII redaction covers card numbers, emails, addresses, and phone numbers
+    import importlib.util
+    spec_mod = importlib.util.spec_from_file_location("support_agent", str(s_ws["src"] / "agent.py"))
+    mod = importlib.util.module_from_spec(spec_mod)
+    spec_mod.loader.exec_module(mod)
+    redacted = mod.SupportTriageAgent.redact_pii(
+        "Card 4111 2222 3333 4444, user@example.com, 14 MG Road, Bengaluru 560001, +91 98765 43210"
+    )
+    assert "[REDACTED_CARD]" in redacted
+    assert "[REDACTED_EMAIL]" in redacted
+    assert "[REDACTED_ADDRESS]" in redacted
+    assert "[REDACTED_PHONE]" in redacted
+
     # 4. Verify LF checksums & pack contents (guardrails.yaml, README_SETUP.md, manifest parity)
     with zipfile.ZipFile(s_pkg["bundle_path"], "r") as zf:
         names = set(zf.namelist())

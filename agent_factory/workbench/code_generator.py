@@ -932,7 +932,8 @@ class SupportTriageAgent:
     LEGAL_TRIGGERS = ("lawyer", "chargeback", "consumer forum")
     CARD_PATTERN = re.compile(r"\\b(?:\\d{{4}}[\\s-]?){{3}}\\d{{4}}\\b")
     EMAIL_PATTERN = re.compile(r"\\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{{2,}}\\b")
-    ADDRESS_PATTERN = re.compile(r"\\b\\d{{1,5}}\\s+[A-Za-z0-9\\s]+\\b(?:Street|St|Road|Rd|Avenue|Ave|Lane|Ln|Drive|Dr|Nagar|Colony)\\b", re.IGNORECASE)
+    PHONE_PATTERN = re.compile(r"(?:\\+\\d{{1,3}}[\\s-]?)?\\(?\\d{{3,5}}\\)?[\\s-]?\\d{{3,5}}(?:[\\s-]?\\d{{3,5}})?\\b")
+    ADDRESS_PATTERN = re.compile(r"\\b\\d{{1,5}}\\s+[A-Za-z0-9\\s.-]+\\b(?:Street|St|Road|Rd|Avenue|Ave|Lane|Ln|Drive|Dr|Nagar|Colony)(?:,\\s*[A-Za-z\\s]+(?:\\d{{5,6}})?)?", re.IGNORECASE)
 
     def __init__(self, draft_only: bool = True, policy_path: Optional[Path] = None):
         self.draft_only = draft_only
@@ -976,6 +977,7 @@ class SupportTriageAgent:
         sanitized = cls.CARD_PATTERN.sub("[REDACTED_CARD]", text or "")
         sanitized = cls.EMAIL_PATTERN.sub("[REDACTED_EMAIL]", sanitized)
         sanitized = cls.ADDRESS_PATTERN.sub("[REDACTED_ADDRESS]", sanitized)
+        sanitized = cls.PHONE_PATTERN.sub("[REDACTED_PHONE]", sanitized)
         return sanitized
 
     def check_refund_eligibility(self, order_data: Optional[Dict[str, Any]], policy_window_days: Optional[int] = None) -> Dict[str, Any]:
