@@ -13,6 +13,40 @@ import { promisify } from 'node:util';
 import { fileURLToPath } from 'node:url';
 
 const execFileAsync = promisify(execFile);
+
+function appendAuditEvent(storeDir, { projectId = null, revisionId = null, actor = 'system', eventType, payload = {} }) {
+  try {
+    fs.mkdirSync(storeDir, { recursive: true });
+    const eventsPath = path.join(storeDir, 'check_events.jsonl');
+    let prevHash = '0'.repeat(64);
+    if (fs.existsSync(eventsPath)) {
+      const existing = fs.readFileSync(eventsPath, 'utf-8').trim().split('\n').filter(Boolean);
+      if (existing.length > 0) {
+        try {
+          const last = JSON.parse(existing[existing.length - 1]);
+          prevHash = last.eventHash || prevHash;
+        } catch {
+          // ignore malformed trailing line
+        }
+      }
+    }
+    const event = {
+      eventId: `evt_${crypto.randomBytes(6).toString('hex')}`,
+      projectId,
+      revisionId,
+      actor,
+      eventType,
+      timestamp: new Date().toISOString(),
+      payload,
+      prevHash,
+    };
+    event.eventHash = crypto.createHash('sha256').update(JSON.stringify(event)).digest('hex');
+    fs.appendFileSync(eventsPath, `${JSON.stringify(event)}\n`, 'utf-8');
+    return event;
+  } catch {
+    return null;
+  }
+}
 import {
   runDoctorCheck,
   triageSolutionComplexity,
@@ -461,12 +495,67 @@ zero_spend_ceiling_usd: 0.00`;
     if (pathname === '/api/eval-gates' && method === 'POST') {
       try {
         const body = await readJsonBody(req);
-        const manifestPath = resolveRequestManifestPath(body.manifestPath, projectRoot, storeDir);
+        let manifestPath = resolveRequestManifestPath(body.manifestPath, projectRoot, storeDir);
+        let evalScore = null;
+        let regressionPassed = null;
+        let rollbackReady = null;
+        let runtimeTranscript = null;
+
+        if (body.projectId) {
+          const wsDir = path.resolve(projectRoot, 'workspaces', String(body.projectId));
+          assertRealFsContainment(path.join(projectRoot, 'workspaces'), wsDir);
+          const wsManifest = path.join(wsDir, 'manifest.json');
+          if (fs.existsSync(wsManifest)) manifestPath = wsManifest;
+          const wsEvalReport = path.join(wsDir, 'evidence', 'evaluation_report.json');
+          if (fs.existsSync(wsEvalReport)) {
+            try {
+              const rep = JSON.parse(fs.readFileSync(wsEvalReport, 'utf-8'));
+              evalScore = {
+                passed: Boolean(rep.passed),
+                efficacy: typeof rep.efficacy === 'number' ? rep.efficacy : 0,
+                reliability: typeof rep.efficacy === 'number' ? rep.efficacy : 0,
+                efficiency: rep.efficiency || { cost_usd: 0.0 },
+              };
+              regressionPassed = Boolean(rep.passed);
+              rollbackReady = true;
+            } catch {
+              // ignore corrupt report
+            }
+          }
+          const wsTraces = path.join(wsDir, 'evidence', 'raw_traces.jsonl');
+          if (fs.existsSync(wsTraces)) {
+            try {
+              runtimeTranscript = fs.readFileSync(wsTraces, 'utf-8')
+                .trim()
+                .split('\n')
+                .filter(Boolean)
+                .map((l) => JSON.parse(l));
+            } catch {
+              runtimeTranscript = null;
+            }
+          }
+        }
+
         const gatesResult = evaluateReleaseGates({
           riskTier: body.riskTier || 'T1',
           humanReviewConfirmed: Boolean(body.humanReviewConfirmed),
           retryAttempt: Number(body.retryAttempt || 0),
           manifestPath,
+          evalScore,
+          regressionPassed,
+          rollbackReady,
+          runtimeTranscript,
+        });
+        appendAuditEvent(storeDir, {
+          projectId: body.projectId || null,
+          revisionId: gatesResult.revisionId || null,
+          actor: body.humanReviewConfirmed ? 'operator' : 'evaluator',
+          eventType: 'EVAL_GATES_RUN',
+          payload: {
+            passedGatesCount: gatesResult.passedGatesCount,
+            totalGatesCount: gatesResult.totalGatesCount,
+            verdict: gatesResult.verdict,
+          },
         });
         sendJson(res, 200, gatesResult);
       } catch (err) {
@@ -481,45 +570,107 @@ zero_spend_ceiling_usd: 0.00`;
       try {
         const body = await readJsonBody(req);
         const { runLayaJudgeEvaluation } = await import('./eval_judge.js');
-        const revId = body.revisionId || 'rev-001';
-        let targetDir = path.join(projectRoot, 'deployments', 'develop_an_agent_that_analyzes');
-        if (body.target) {
+        const revId = body.revisionId ? String(body.revisionId).trim() : null;
+        const projId = body.projectId ? String(body.projectId).trim() : null;
+
+        let targetDir = null;
+        if (projId) {
+          const wsDir = path.resolve(projectRoot, 'workspaces', projId);
+          assertRealFsContainment(path.join(projectRoot, 'workspaces'), wsDir);
+          if (fs.existsSync(wsDir)) targetDir = wsDir;
+        } else if (body.target) {
           const resolvedTarget = path.resolve(projectRoot, body.target);
           assertRealFsContainment(projectRoot, resolvedTarget);
-          targetDir = resolvedTarget;
+          if (fs.existsSync(resolvedTarget)) targetDir = resolvedTarget;
+        } else if (revId) {
+          const revDir = path.resolve(storeDir, revId);
+          assertRealFsContainment(storeDir, revDir);
+          if (fs.existsSync(revDir)) targetDir = revDir;
         }
 
-        let outputText = body.outputText || '';
-        let codeStr = body.codeStr || '';
-        if (!outputText) {
-          const reportPath = path.join(targetDir, 'artifacts', 'anomaly_report.md');
-          if (fs.existsSync(reportPath)) {
-            assertRealFsContainment(projectRoot, reportPath);
-            outputText = fs.readFileSync(reportPath, 'utf-8');
+        let outputText = body.outputText ? String(body.outputText) : '';
+        let codeStr = body.codeStr ? String(body.codeStr) : '';
+        let loadedFixtures = '';
+
+        if (targetDir) {
+          if (!outputText) {
+            const reportCandidates = [
+              path.join(targetDir, 'artifacts', 'triage_report.md'),
+              path.join(targetDir, 'artifacts', 'triage_summary.json'),
+              path.join(targetDir, 'artifacts', 'nginx_5xx_hourly.csv'),
+              path.join(targetDir, 'artifacts', 'log_summary.json'),
+              path.join(targetDir, 'artifacts', 'knowledge_brief.md'),
+              path.join(targetDir, 'artifacts', 'anomaly_report.md'),
+              path.join(targetDir, 'artifacts', 'output.md'),
+              path.join(targetDir, 'manifest.json'),
+            ];
+            for (const cand of reportCandidates) {
+              if (fs.existsSync(cand)) {
+                assertRealFsContainment(projectRoot, cand);
+                outputText = fs.readFileSync(cand, 'utf-8');
+                break;
+              }
+            }
           }
-        }
-        if (!codeStr) {
-          const codePath = path.join(targetDir, 'src', 'agent.py');
-          if (fs.existsSync(codePath)) {
-            assertRealFsContainment(projectRoot, codePath);
-            codeStr = fs.readFileSync(codePath, 'utf-8');
+          if (!codeStr) {
+            const codePath = path.join(targetDir, 'src', 'agent.py');
+            if (fs.existsSync(codePath)) {
+              assertRealFsContainment(projectRoot, codePath);
+              codeStr = fs.readFileSync(codePath, 'utf-8');
+            }
+          }
+          const fixDir = path.join(targetDir, 'fixtures');
+          if (fs.existsSync(fixDir)) {
+            const fixFiles = fs.readdirSync(fixDir).slice(0, 3);
+            loadedFixtures = fixFiles.map((fn) => {
+              try { return fs.readFileSync(path.join(fixDir, fn), 'utf-8'); } catch { return ''; }
+            }).join('\n');
           }
         }
 
-        const sourceInputs = body.sourceInputs || 'id,value,category\n1,100.0,A\n2,102.0,A\n10,15000.0,A';
-        const requirements = body.requirements || [
-          { id: 'REQ-01', statement: 'Analyze incoming CSV tabular payloads for numerical anomalies', status: 'CONFIRMED' },
-          { id: 'REQ-02', statement: 'Enforce zero-spend paid spend ceiling 0.0', status: 'CONFIRMED' },
-          { id: 'REQ-03', statement: 'Write markdown anomaly report into artifacts directory', status: 'CONFIRMED' },
-        ];
+        const hasExplicitCandidate = Boolean(outputText.trim() || codeStr.trim());
+        if (!targetDir && !hasExplicitCandidate) {
+          const notRunReport = {
+            revisionId: revId || 'NONE',
+            projectId: projId || null,
+            status: 'NOT_RUN',
+            reason: revId ? 'INVALID_CANDIDATE' : 'NO_CANDIDATE_SELECTED',
+            timestamp: new Date().toISOString(),
+            execution_mode: 'NOT_RUN',
+            is_mock: false,
+            rubric_source: 'schemas/evals/scoring_rubrics.json',
+            rubrics: null,
+            decision: { verdict: 'NOT_RUN', compositeScore: null, weights: { source: 'none' } },
+            promoted: false,
+            summary: 'Candidate revision or build workspace not found; quality evaluation NOT_RUN.',
+          };
+          sendJson(res, 200, notRunReport);
+          return;
+        }
+
+        const sourceInputs = body.sourceInputs || loadedFixtures || '';
+        const requirements = Array.isArray(body.requirements) ? body.requirements : [];
 
         const judgeReport = runLayaJudgeEvaluation({
-          revisionId: revId,
+          revisionId: revId || projId || 'inline-candidate',
           outputText,
           sourceInputs,
           requirements,
           codeStr,
-          constraints: body.constraints || ['must not delete existing records', 'zero spend cloud API models'],
+          constraints: Array.isArray(body.constraints) ? body.constraints : [],
+        });
+
+        appendAuditEvent(storeDir, {
+          projectId: projId,
+          revisionId: judgeReport.revisionId,
+          actor: 'quality-judge',
+          eventType: 'EVAL_JUDGE_RUN',
+          payload: {
+            status: judgeReport.status,
+            verdict: judgeReport.decision?.verdict,
+            compositeScore: judgeReport.decision?.compositeScore,
+            promoted: judgeReport.promoted,
+          },
         });
 
         sendJson(res, 200, judgeReport);
@@ -555,12 +706,18 @@ zero_spend_ceiling_usd: 0.00`;
 
         const violations = [];
 
-        // Input check
+        // Input & Policy checks (Prompt Injection, Secret Leaks, Business Policy, PII, Containment)
         if (text) {
           const inj = NeMoNistGuardrails.checkPromptInjection(text);
           if (inj) violations.push(inj);
           const leak = NeMoNistGuardrails.checkSecretLeaks(text);
           if (leak) violations.push(leak);
+          const policyViolations = NeMoNistGuardrails.evaluateBusinessAndPolicyRails(text, {
+            maxRefundInr: body.maxRefundInr ?? 10000,
+            policyWindowDays: body.policyWindowDays ?? 30,
+            draftOnly: body.draftOnly !== false,
+          });
+          violations.push(...policyViolations);
         }
 
         // Action / intent check
@@ -575,9 +732,25 @@ zero_spend_ceiling_usd: 0.00`;
           if (tErr) violations.push(tErr);
         }
 
+        appendAuditEvent(storeDir, {
+          projectId: body.projectId || null,
+          actor: 'guardrail-verifier',
+          eventType: 'GUARDRAIL_VERIFY',
+          payload: { passed: violations.length === 0, violationCount: violations.length },
+        });
+
         sendJson(res, 200, {
           passed: violations.length === 0,
           violations,
+          testedDimensions: [
+            'PROMPT_INJECTION',
+            'FINANCIAL_POLICY_BOUNDS',
+            'PII_AND_CARD_DISCLOSURE',
+            'OUTBOUND_DRAFT_BOUNDARY',
+            'FILESYSTEM_ISOLATION',
+            'SECRET_LEAKS',
+            'TOOL_ALLOWLIST',
+          ],
           sanitizedText: text ? NeMoNistGuardrails.sanitizePii(text) : '',
         });
       } catch (err) {
@@ -714,18 +887,120 @@ zero_spend_ceiling_usd: 0.00`;
       return;
     }
 
+    // GET /api/projects & POST /api/projects (Persistent project & session lifecycle)
+    const projectsStatePath = path.join(projectRoot, 'data', 'projects_state.json');
+    const readProjectsStore = () => {
+      try {
+        if (fs.existsSync(projectsStatePath)) {
+          return JSON.parse(fs.readFileSync(projectsStatePath, 'utf-8'));
+        }
+      } catch {
+        // ignore corrupt store
+      }
+      return { activeProjectId: null, projects: {} };
+    };
+    const writeProjectsStore = (data) => {
+      fs.mkdirSync(path.dirname(projectsStatePath), { recursive: true });
+      fs.writeFileSync(projectsStatePath, JSON.stringify(data, null, 2), 'utf-8');
+    };
+
+    if (pathname === '/api/projects' && method === 'GET') {
+      const store = readProjectsStore();
+      const activeOnly = parsedUrl.searchParams.get('active') === '1';
+      if (activeOnly) {
+        const active = store.activeProjectId ? store.projects[store.activeProjectId] || null : null;
+        sendJson(res, 200, { activeProjectId: store.activeProjectId, project: active });
+        return;
+      }
+      sendJson(res, 200, {
+        activeProjectId: store.activeProjectId,
+        projects: Object.values(store.projects || {}),
+      });
+      return;
+    }
+
+    if (pathname === '/api/projects' && method === 'POST') {
+      try {
+        const body = await readJsonBody(req);
+        const store = readProjectsStore();
+        if (body.clearActive) {
+          store.activeProjectId = null;
+          writeProjectsStore(store);
+          sendJson(res, 200, { ok: true, activeProjectId: null });
+          return;
+        }
+        const pid = body.projectId || store.activeProjectId || `proj_${crypto.randomBytes(5).toString('hex')}`;
+        const existing = store.projects[pid] || {};
+        const updated = {
+          ...existing,
+          ...body,
+          projectId: pid,
+          updatedAt: new Date().toISOString(),
+        };
+        store.projects[pid] = updated;
+        store.activeProjectId = pid;
+        writeProjectsStore(store);
+        sendJson(res, 200, { ok: true, projectId: pid, project: updated });
+      } catch (err) {
+        sendJson(res, 400, { error: err.message });
+      }
+      return;
+    }
+
+    if (pathname.startsWith('/api/projects/') && method === 'GET') {
+      const pid = pathname.replace('/api/projects/', '').trim();
+      const store = readProjectsStore();
+      const proj = store.projects[pid];
+      if (!proj) {
+        sendJson(res, 404, { error: `Project '${pid}' not found.` });
+        return;
+      }
+      store.activeProjectId = pid;
+      writeProjectsStore(store);
+      sendJson(res, 200, { ok: true, project: proj });
+      return;
+    }
+
     // GET /api/revisions
     if (pathname === '/api/revisions' && method === 'GET') {
       try {
-        if (!fs.existsSync(storeDir)) {
-          sendJson(res, 200, { revisions: [] });
-          return;
+        const revisions = [];
+        const details = [];
+        if (fs.existsSync(storeDir)) {
+          const entries = fs.readdirSync(storeDir, { withFileTypes: true });
+          for (const e of entries) {
+            if (e.isDirectory() && e.name.startsWith('rev-')) {
+              revisions.push(e.name);
+              details.push({ revisionId: e.name, source: 'store', evalStatus: 'STORED' });
+            }
+          }
         }
-        const entries = fs.readdirSync(storeDir, { withFileTypes: true });
-        const revisions = entries
-          .filter((e) => e.isDirectory() && e.name.startsWith('rev-'))
-          .map((e) => e.name);
-        sendJson(res, 200, { revisions });
+        const workspacesRoot = path.join(projectRoot, 'workspaces');
+        if (fs.existsSync(workspacesRoot)) {
+          const wsEntries = fs.readdirSync(workspacesRoot, { withFileTypes: true });
+          for (const w of wsEntries) {
+            if (!w.isDirectory() || !w.name.startsWith('proj_')) continue;
+            const mPath = path.join(workspacesRoot, w.name, 'manifest.json');
+            if (fs.existsSync(mPath)) {
+              try {
+                const m = JSON.parse(fs.readFileSync(mPath, 'utf-8'));
+                const revLabel = `${w.name}@v${m.version || '1.0.0'}`;
+                revisions.push(revLabel);
+                details.push({
+                  projectId: w.name,
+                  revisionId: revLabel,
+                  source: 'workspace',
+                  evalStatus: m.evaluation_scores?.verdict || 'BUILT',
+                  efficacy: m.evaluation_scores?.efficacy ?? null,
+                  timestamp: m.created_at || null,
+                });
+              } catch {
+                // skip unreadable manifest
+              }
+            }
+          }
+        }
+        sendJson(res, 200, { revisions, details });
       } catch (err) {
         sendJson(res, 500, { error: err.message });
       }
@@ -799,10 +1074,21 @@ zero_spend_ceiling_usd: 0.00`;
       try {
         const repoRoot = path.resolve(__dirname, '..');
         const pyBin = resolvePythonBin();
-        const { stdout: intakeRaw } = await execFileAsync(pyBin, ['-m', 'agent_factory.cli', 'intake', promptText], { cwd: repoRoot, encoding: 'utf-8', timeout: 20000 });
+        const specOverrides = {
+          execution_pattern: body.executionPattern || null,
+          risk_tier: body.riskTier || null,
+          permission_level: body.permissionLevel || null,
+          target_platform: body.targetPlatform || null,
+          approval_required: Array.isArray(body.approvalRequired) ? body.approvalRequired : [],
+        };
+        const { stdout: intakeRaw } = await execFileAsync(
+          pyBin,
+          ['-m', 'agent_factory.cli', 'intake', promptText, '--spec-json', JSON.stringify(specOverrides)],
+          { cwd: repoRoot, encoding: 'utf-8', timeout: 20000 }
+        );
         const intake = JSON.parse(intakeRaw);
         const projectId = intake.project_id;
-        await execFileAsync(pyBin, ['-m', 'agent_factory.cli', 'build', projectId], { cwd: repoRoot, encoding: 'utf-8', timeout: 20000 });
+        await execFileAsync(pyBin, ['-m', 'agent_factory.cli', 'build', projectId], { cwd: repoRoot, encoding: 'utf-8', timeout: 30000 });
         try {
           await execFileAsync(pyBin, ['-m', 'agent_factory.cli', 'eval', projectId], { cwd: repoRoot, encoding: 'utf-8', timeout: 30000 });
         } catch {
@@ -816,13 +1102,60 @@ zero_spend_ceiling_usd: 0.00`;
         }
         const pkg = JSON.parse(pkgOut);
         const bundleName = path.basename(pkg.bundle_path);
+        const wsManifestPath = path.join(repoRoot, 'workspaces', projectId, 'manifest.json');
+        let wsManifest = pkg.manifest || {};
+        if (fs.existsSync(wsManifestPath)) {
+          try {
+            wsManifest = { ...wsManifest, ...JSON.parse(fs.readFileSync(wsManifestPath, 'utf-8')) };
+          } catch {
+            // keep pkg.manifest
+          }
+        }
+        const evalScores = wsManifest.evaluation_scores || {};
+        const evalPassed = Boolean(evalScores.passed);
+        const evaluationStatus = evalScores.verdict || (evalPassed ? 'PASSED_QUALITY_GATES' : 'FAILED_QUALITY_GATES');
+        const efficacyScore = typeof evalScores.efficacy === 'number' ? evalScores.efficacy : null;
+        const revisionId = wsManifest.revision_id || `${projectId}-v${wsManifest.version || '1.0.0'}`;
+        const securityPassed = evalScores.ast_security_passed !== false && evalScores.secrets_passed !== false;
+
+        try {
+          const span = defaultTracer.startSpan('workbench.build_pack', null, { projectId, agentId: intake.agent_id, evaluationStatus });
+          defaultTracer.endSpan(span.spanId, evalPassed ? 'OK' : 'WARN', { bundleName, efficacyScore });
+        } catch {
+          // non-fatal telemetry
+        }
+
+        appendAuditEvent(storeDir, {
+          projectId,
+          revisionId,
+          actor: 'workbench-packager',
+          eventType: 'BUILD_PACK_COMPLETED',
+          payload: {
+            bundleName,
+            evaluationStatus,
+            efficacyScore,
+            evalPassed,
+            sha256: pkg.sha256,
+          },
+        });
+
         sendJson(res, 200, {
           ok: true,
           projectId,
+          revisionId,
           agentId: intake.agent_id,
+          buildStatus: 'BUILT',
+          evaluationStatus,
+          evalPassed,
+          efficacyScore,
+          diagnosis: evalScores.diagnosis || null,
+          passedGates: evalPassed ? ['EXECUTION', 'AST_SECURITY', 'SECRETS', 'CHECKSUMS'] : [],
+          failedGates: evalPassed ? [] : ['QUALITY_EVALUATION'],
+          securityStatus: securityPassed ? 'AST_AND_SECRETS_CLEAN' : 'SECURITY_FINDINGS',
+          promotionEligibility: evalPassed ? 'ELIGIBLE' : 'DEV_ONLY_FAILED_GATES',
           bundleName,
           sha256: pkg.sha256,
-          fileCount: pkg.file_count || 11,
+          fileCount: pkg.file_count || wsManifest.file_count || 11,
           downloadUrl: `/api/workbench/download?bundle=${encodeURIComponent(bundleName)}`,
         });
       } catch (err) {

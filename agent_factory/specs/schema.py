@@ -56,6 +56,7 @@ class PolicySpec(BaseModel):
     data_classification: str = Field("public_or_synthetic", description="Data sensitivity tier")
     permitted_tools: List[str] = Field(default_factory=list, description="Allowlist of tool IDs")
     permitted_effects: List[EffectLevel] = Field(default_factory=list, description="Permitted authority boundaries")
+    approval_required: List[str] = Field(default_factory=list, description="Mandatory human approval gates")
     secrets: Union[str, List[str]] = Field("none", description="Named secret references only; never raw secrets")
     on_denial: DenialAction = Field(DenialAction.STOP_AND_REPORT, description="Action taken when a tool/guard denies access")
 

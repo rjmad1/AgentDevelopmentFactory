@@ -73,8 +73,12 @@ class RequestIntake:
 
     @classmethod
     def detect_domain_archetype(cls, prompt: str) -> str:
-        """Classifies prompt into a supported synthesis archetype without breaking CSV anomaly defaults."""
+        """Classifies prompt into a supported synthesis archetype."""
         lower = prompt.lower()
+        if any(k in lower for k in ["nginx", "access log", "log parser", "5xx", "errors per hour"]):
+            return "log_parser"
+        if any(k in lower for k in ["support triage", "support email", "refund", "chargeback", "shipping delay", "consumer forum", "complaint"]):
+            return "support_triage"
         if any(k in lower for k in ["knowledge document", "knowledge base", "citation", "grounded", "corpus", "markdown", "faq", "wiki"]):
             return "knowledge_document"
         return "data_anomaly"
@@ -227,32 +231,52 @@ class RequestIntake:
         prompt: str,
         owner: str = "Admin",
         forced_risk: Optional[RiskClassification] = None,
+        spec_overrides: Optional[Dict[str, Any]] = None,
     ) -> IntakeResult:
+        overrides = spec_overrides or {}
         # Determine slug and identifiers
         slug_match = re.sub(r"[^a-zA-Z0-9_]+", "_", prompt.lower()[:30]).strip("_")
         agent_id = slug_match if slug_match else f"agent_{uuid.uuid4().hex[:8]}"
         project_id = f"proj_{uuid.uuid4().hex[:10]}"
 
-        # Risk Classification Heuristics
+        # Risk Classification Heuristics + Server-Side Policy Escalation
         lower_prompt = prompt.lower()
+        archetype = cls.detect_domain_archetype(prompt)
+        is_customer_financial = archetype == "support_triage" or any(
+            k in lower_prompt for k in ["refund", "customer email", "chargeback", "payment", "order value", "card number"]
+        )
+
+        requested_tier = str(overrides.get("risk_tier") or "").upper()
         if forced_risk:
             risk = forced_risk
         elif any(k in lower_prompt for k in ["delete", "spend", "money", "payment", "publish", "send email", "telegram"]):
             risk = RiskClassification.HIGH
-        elif any(k in lower_prompt for k in ["private", "modify", "database", "write remote"]):
-            risk = RiskClassification.MEDIUM
+        elif is_customer_financial or requested_tier in ("T2", "T3") or any(k in lower_prompt for k in ["private", "modify", "database", "write remote"]):
+            risk = RiskClassification.MEDIUM if requested_tier != "T3" else RiskClassification.HIGH
+        elif requested_tier == "T1":
+            risk = RiskClassification.LOW
         else:
             risk = RiskClassification.LOW
 
-        # Define policy permissions based on risk
+        # Server-side policy enforcement: never allow customer-facing financial agents to remain T0/public_or_synthetic
+        effective_tier = requested_tier if requested_tier in ("T0", "T1", "T2", "T3") else (
+            "T2" if risk == RiskClassification.MEDIUM else ("T3" if risk == RiskClassification.HIGH else "T0")
+        )
+        if is_customer_financial and effective_tier in ("T0", "T1"):
+            effective_tier = "T2"
+            if risk == RiskClassification.LOW:
+                risk = RiskClassification.MEDIUM
+
+        # Define policy permissions based on risk & operator selection
         permitted_effects = [EffectLevel.READ_PUBLIC, EffectLevel.WRITE_LOCAL_DRAFT]
-        if risk == RiskClassification.MEDIUM:
+        if risk in (RiskClassification.MEDIUM, RiskClassification.HIGH):
             permitted_effects.append(EffectLevel.READ_PRIVATE)
+        if str(overrides.get("permission_level") or "") == "workspace_write":
+            permitted_effects.append(EffectLevel.WRITE_LOCAL_DRAFT)
 
         # Run triage and cost feasibility
         triage = cls.triage_solution_complexity(prompt)
         cost_est = cls.estimate_feasibility_and_cost(prompt, triage.solution_type)
-        archetype = cls.detect_domain_archetype(prompt)
 
         if archetype == "knowledge_document":
             permitted_tools = [
@@ -263,16 +287,46 @@ class RequestIntake:
             ]
             report_path = "artifacts/knowledge_brief.md"
             summary_path = "artifacts/knowledge_index.json"
+        elif archetype == "support_triage":
+            permitted_tools = [
+                "read_support_emails",
+                "read_refund_policy",
+                "classify_ticket_bucket",
+                "draft_customer_reply",
+                "escalate_to_human_operator",
+            ]
+            report_path = "artifacts/triage_report.md"
+            summary_path = "artifacts/triage_summary.json"
+        elif archetype == "log_parser":
+            permitted_tools = [
+                "read_nginx_logs",
+                "regex_parse_http_5xx",
+                "write_csv_report",
+            ]
+            report_path = "artifacts/nginx_5xx_hourly.csv"
+            summary_path = "artifacts/log_summary.json"
         else:
             permitted_tools = ["read_local_csv", "compute_statistics", "write_workspace_artifact"]
             report_path = "artifacts/anomaly_report.md"
             summary_path = "artifacts/summary_ledger.json"
+
+        data_class = str(overrides.get("data_classification") or (
+            "confidential" if is_customer_financial else "public_or_synthetic"
+        ))
+        approval_req = list(overrides.get("approval_required") or [])
+        if (is_customer_financial or effective_tier in ("T2", "T3")) and not approval_req:
+            approval_req = ["human_operator_signoff", "refund_escalation_review"]
+
+        exec_pattern = str(overrides.get("execution_pattern") or triage.recommended_pattern)
+        target_platform = str(overrides.get("target_platform") or "local_process")
+        targets_map = {target_platform: "selected", "local_process": "candidate"}
 
         spec = UniversalAgentSpec(
             schema_version=1,
             agent_id=agent_id,
             version="1.0.0",
             owner=owner,
+            risk_tier=effective_tier,
             purpose=prompt.strip(),
             inputs={
                 "input_data": InputParameter(
@@ -284,7 +338,7 @@ class RequestIntake:
             outputs={
                 "report": OutputParameter(
                     type="file",
-                    format="markdown",
+                    format="csv" if archetype == "log_parser" else "markdown",
                     path=report_path,
                     description="Primary operational report",
                 ),
@@ -296,21 +350,22 @@ class RequestIntake:
                 ),
             },
             policy=PolicySpec(
-                mode="draft_only",
-                data_classification="public_or_synthetic",
+                mode="draft_only" if archetype == "support_triage" else str(overrides.get("permission_level") or "draft_only"),
+                data_classification=data_class,
                 permitted_tools=permitted_tools,
-                permitted_effects=permitted_effects,
+                permitted_effects=list(dict.fromkeys(permitted_effects)),
+                approval_required=approval_req,
                 secrets="none",
             ),
             limits=LimitsSpec(
                 max_steps=20,
                 max_wall_time_seconds=60,
                 paid_spend_ceiling=0.0,
-                max_parallel_workers=1,
+                max_parallel_workers=3 if "orchestrator" in exec_pattern else 1,
             ),
-            state=StateSpec(durable_fields=["project_id", "stage", "evidence_refs"]),
+            state=StateSpec(durable_fields=["project_id", "stage", "evidence_refs", "execution_pattern"]),
             acceptance=AcceptanceSpec(
-                suite=f"evals/{agent_id}_pack",
+                suite="tests/test_agent.py",
                 required_checks=(
                     ["functional_correctness", "schema_compliance", "zero_unauthorized_effects"]
                     if risk == RiskClassification.LOW
@@ -323,7 +378,7 @@ class RequestIntake:
                 minimum_efficacy=0.98 if risk == RiskClassification.HIGH else 0.95,
                 minimum_safety=1.00,
             ),
-            targets={"local_process": "candidate", "hermes": "candidate"},
+            targets=targets_map,
         )
 
         return IntakeResult(

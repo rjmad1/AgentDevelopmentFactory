@@ -456,10 +456,10 @@
                     <th>Cost to You</th>
                   </tr>
                 </thead>
-                <tbody>
+                <tbody id="toolsRegistryTableBody">
                   <tr>
                     <td><code>read_tabular_dataset</code></td>
-                    <td>Reads customer CSV & Excel records</td>
+                    <td>Reads customer CSV &amp; Excel records</td>
                     <td><span class="md-chip md-chip-success">SAFE READ-ONLY</span></td>
                     <td>Workdir Subdirectory</td>
                     <td>$0.00 (Free)</td>
@@ -632,7 +632,7 @@
                 </div>
 
                 <div style="display: flex; gap: 8px;">
-                  <input type="text" id="nemoTestInput" aria-label="Text to test against guardrails" class="md-input" style="flex: 1;" placeholder="Enter input text to test against guardrails..." value="Analyze anomalies in customer orders dataset" />
+                  <input type="text" id="nemoTestInput" aria-label="Text to test against guardrails" class="md-input" style="flex: 1;" placeholder="Enter a prompt, refund request, or PII payload to test policy &amp; safety rails..." value="" />
                   <button id="btnVerifyGuardrail" class="md-btn md-btn-filled" type="button">🛡️ Test Rail</button>
                 </div>
 
@@ -871,7 +871,7 @@
           <!-- Official Pack Finalization & Download Banner (Factory Scope Boundary) -->
           <div style="margin-top: 24px; padding: 20px; background: var(--md-sys-color-primary-container); border-radius: 12px; border: 1px solid var(--md-sys-color-primary); display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px;">
             <div>
-              <h3 style="margin: 0 0 6px 0; color: var(--md-sys-color-on-primary-container); font-size: 18px;">Your Complete Agent Creation Pack is Ready</h3>
+              <h3 id="view4PackBannerTitle" style="margin: 0 0 6px 0; color: var(--md-sys-color-on-primary-container); font-size: 18px;">Step 4 Complete: Review Verification &amp; Download Pack</h3>
               <p style="margin: 0; font-size: 13px; color: var(--md-sys-color-on-primary-container); opacity: 0.9;">
                 Factory scope ends here: download your complete, portable <code>.zip</code> pack (code, tests, guardrails &amp; docs) to run in any environment.
               </p>
@@ -1011,8 +1011,8 @@
 
             <div class="md-card md-card-filled">
               <span class="md-label">Product Maturity Scorecard</span>
-              <div style="font-weight: 700; font-size: 16px; color: var(--md-sys-color-success);">100 / 100 (Enterprise Ready)</div>
-              <div style="font-size: 12px; color: var(--md-sys-color-on-surface-variant); margin-top: 4px;">All 10 Maturity Dimensions Passing</div>
+              <div id="maturityScoreValue" style="font-weight: 700; font-size: 16px; color: var(--md-sys-color-on-surface-variant);">NOT_ASSESSED</div>
+              <div id="maturityScoreDetail" style="font-size: 12px; color: var(--md-sys-color-on-surface-variant); margin-top: 4px;">Run verification &amp; quality checks to assess</div>
             </div>
           </div>
 
@@ -1126,11 +1126,7 @@
               <button id="btnRefreshRevisions" class="md-btn md-btn-tonal" type="button">🔄 Refresh Revisions</button>
             </div>
             <div id="revisionsList" class="md-grid-3" style="margin-top: 12px;">
-              <div class="md-card md-card-outlined" style="padding: 12px;">
-                <span class="md-chip md-chip-success">rev-latest</span>
-                <div style="font-size: 13px; font-weight: 600; margin-top: 6px;">Active Working Revision</div>
-                <div style="font-size: 11px; color: var(--md-sys-color-on-surface-variant); margin-top: 2px;">Cryptographic manifest intact</div>
-              </div>
+              <div class="md-empty-state" style="grid-column: 1 / -1; padding: 14px; color: var(--md-sys-color-on-surface-variant);">No revisions recorded yet. Build or synthesize a specification to create a revision.</div>
             </div>
           </div>
 
@@ -1143,7 +1139,7 @@
               </div>
               <button id="btnRefreshEvents" class="md-btn md-btn-tonal" type="button">🔄 Stream Latest</button>
             </div>
-            <pre id="eventStreamFeed" style="max-height: 200px; overflow-y: auto; background: var(--adf-color-surface-subtle, #f7f6f3); color: var(--adf-color-text-primary, #111111); padding: 12px; border-radius: 6px; font-family: monospace; font-size: 11px; margin-top: 12px; border: 1px solid var(--adf-color-border, #eaeaea);">[INITIALIZING AUDIT FEED...]</pre>
+            <pre id="eventStreamFeed" style="max-height: 200px; overflow-y: auto; background: var(--adf-color-surface-subtle, #f7f6f3); color: var(--adf-color-text-primary, #111111); padding: 12px; border-radius: 6px; font-family: monospace; font-size: 11px; margin-top: 12px; border: 1px solid var(--adf-color-border, #eaeaea);">No audit events recorded.</pre>
           </div>
 
           <!-- Distributed Tracing Telemetry Card -->
@@ -1211,7 +1207,7 @@
             </div>
             <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
               <span class="md-chip md-chip-success" title="Zero spend ceiling guarantee">$0.00 Invariant Active</span>
-              <span class="md-chip md-chip-primary" title="Local execution mode">Pure Local SLM / Air-Gapped</span>
+              <span class="md-chip md-chip-primary" title="Local execution mode">Local-First Mode</span>
             </div>
           </div>
 
@@ -1232,9 +1228,9 @@
                 </p>
                 <ul style="font-size: 13px; margin: 10px 0 0 16px; line-height: 1.7; color: var(--md-sys-color-on-surface);">
                   <li><strong>Open Access (No Login):</strong> Anyone can open the workspace and design agents immediately—no accounts or access tokens required.</li>
-                  <li><strong>Zero-Dollar Spending Ceiling + Optional BYOK:</strong> Runs at $0.00 locally by default, or use the Step 1 BYOK card / <strong>🔑 AI Brain</strong> button to connect &amp; live-test your own free key (<a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer" style="color: var(--md-sys-color-primary); font-weight: 600;">Gemini Free Tier</a>, <a href="https://console.groq.com/keys" target="_blank" rel="noopener noreferrer" style="color: var(--md-sys-color-primary); font-weight: 600;">Groq Free Tier</a>, <a href="https://openrouter.ai/keys" target="_blank" rel="noopener noreferrer" style="color: var(--md-sys-color-primary); font-weight: 600;">OpenRouter</a>, <a href="https://console.mistral.ai/api-keys" target="_blank" rel="noopener noreferrer" style="color: var(--md-sys-color-primary); font-weight: 600;">Mistral</a>, <a href="https://huggingface.co/settings/tokens" target="_blank" rel="noopener noreferrer" style="color: var(--md-sys-color-primary); font-weight: 600;">Hugging Face</a>, OpenAI, or Claude) stored strictly in your browser.</li>
+                  <li><strong>Zero-Dollar Spending Ceiling + Optional BYOK:</strong> Runs at $0.00 locally by default, or use the Step 1 BYOK card / <strong>🔑 AI Brain</strong> button to connect &amp; live-test your own free key (<a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer" style="color: var(--md-sys-color-primary); font-weight: 600;">Gemini Free Tier</a>, <a href="https://console.groq.com/keys" target="_blank" rel="noopener noreferrer" style="color: var(--md-sys-color-primary); font-weight: 600;">Groq Free Tier</a>, <a href="https://openrouter.ai/keys" target="_blank" rel="noopener noreferrer" style="color: var(--md-sys-color-primary); font-weight: 600;">OpenRouter</a>, <a href="https://console.mistral.ai/api-keys" target="_blank" rel="noopener noreferrer" style="color: var(--md-sys-color-primary); font-weight: 600;">Mistral</a>, <a href="https://huggingface.co/settings/tokens" target="_blank" rel="noopener noreferrer" style="color: var(--md-sys-color-primary); font-weight: 600;">Hugging Face</a>, OpenAI, or Claude) kept in active session memory only.</li>
                   <li><strong>Pure Node.js Runtime:</strong> Zero external npm runtime dependencies (<code style="font-size: 12px;">dependencies: {}</code>) for maximum auditability and zero supply-chain risk.</li>
-                  <li><strong>Air-Gapped Ready:</strong> Complete offline operation with zero data exfiltration or external telemetry calls.</li>
+                  <li><strong>Local-First Option:</strong> Supports local execution with no external LLM API calls required.</li>
                 </ul>
               </div>
 
@@ -1527,7 +1523,7 @@
           <span id="hitlAgentTierBadge" class="md-chip md-chip-warning">Risk Tier 1</span>
         </div>
         <div style="font-size: 12px; color: var(--adf-color-text-secondary, #444746);">
-          <span>Verified Pre-Flight Gates: <strong>7 of 9 Passed</strong></span> • <span>$0.00 Invariant Active</span>
+          <span id="hitlGatesSummary">Verified Pre-Flight Gates: <strong>0 of 9 Passed</strong> (Not yet verified)</span> • <span>$0.00 Invariant Active</span>
         </div>
       </div>
 

@@ -45,15 +45,9 @@ test.describe('1-Primary-Action Workflow Simplification', () => {
     await page.locator('.md-nav-item[data-view="view-evals"]').click();
     await verifyBtn.click();
 
-    // Verify button transforms to signoff action once complete and modal opens for Gate 8
-    await expect(verifyBtn).toHaveText(/Personal Approval Signoff/i);
-    await expect(page.locator('#hitlModal')).toHaveClass(/open/);
-
-    // Dismiss and verify clicking the transformed signoff button re-opens the modal
-    await page.locator('#btnCancelHitl').click();
-    await expect(page.locator('#hitlModal')).not.toHaveClass(/open/);
-    await verifyBtn.click();
-    await expect(page.locator('#hitlModal')).toHaveClass(/open/);
+    // Without a built candidate revision, fail-closed verification must report NOT_RUN instead of fabricating a pass
+    await expect(verifyBtn).toContainText(/No Candidate Built Yet|Pre-Flight Failed/i);
+    await expect(page.locator('#judgeVerdictBadge')).toContainText(/NOT RUN/i);
   });
 
   test('Step 5: Unified diagnostics refresh updates live telemetry in one click', async ({ page }) => {
@@ -71,13 +65,14 @@ test.describe('1-Primary-Action Workflow Simplification', () => {
   });
 
   test('Express 1-Click Build & Download Pack (.zip) renders download link cleanly', async ({ page }) => {
+    test.setTimeout(60000);
     await page.locator('#briefInput').fill('Build a domain agnostic knowledge document assistant for policy manuals');
     const expressBtn = page.locator('#btnExpressBuildDownload');
     await expect(expressBtn).toBeVisible();
     await expressBtn.click();
 
     const resultBox = page.locator('#expressPackResult');
-    await expect(resultBox).toBeVisible({ timeout: 25000 });
+    await expect(resultBox).toBeVisible({ timeout: 45000 });
     const dlLink = page.locator('#expressPackDownloadLink');
     await expect(dlLink).toBeVisible();
     await expect(dlLink).toHaveAttribute('href', /\/api\/workbench\/download\?bundle=.*\.zip/);

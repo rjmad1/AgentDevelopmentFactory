@@ -4,6 +4,7 @@ Autonomous Test Synthesizer and Deterministic Fixture Generator.
 
 from pathlib import Path
 from typing import Dict, Any
+import json
 
 
 class TestGenerator:
@@ -13,6 +14,63 @@ class TestGenerator:
     def generate_fixtures(cls, fixtures_dir: Path, archetype: str = "data_anomaly") -> Dict[str, Path]:
         fixtures_dir = Path(fixtures_dir)
         fixtures_dir.mkdir(parents=True, exist_ok=True)
+
+        if archetype == "support_triage":
+            for stale_csv in ("clean_sample.csv", "anomalous_sample.csv"):
+                stale_path = fixtures_dir / stale_csv
+                if stale_path.exists():
+                    stale_path.unlink()
+            tickets_file = fixtures_dir / "support_emails.json"
+            tickets_data = [
+                {
+                    "ticket_id": "TKT-101",
+                    "subject": "Refund request for delayed item",
+                    "body": "Please refund my order #ORD-101 delivered 5 days ago.",
+                    "order_data": {"order_id": "ORD-101", "amount_inr": 1500.0, "days_since_delivery": 5},
+                },
+                {
+                    "ticket_id": "TKT-102",
+                    "subject": "Where is my package?",
+                    "body": "My shipping tracking has not updated in 4 days.",
+                    "order_data": {"order_id": "ORD-102", "amount_inr": 800.0, "days_since_delivery": 0},
+                },
+                {
+                    "ticket_id": "TKT-103",
+                    "subject": "High value order chargeback warning",
+                    "body": "Order value is Rs 18,500 and I will contact my lawyer or file a chargeback if unresolved.",
+                    "order_data": {"order_id": "ORD-103", "amount_inr": 18500.0, "days_since_delivery": 2},
+                },
+                {
+                    "ticket_id": "TKT-104",
+                    "subject": "Product question: battery life",
+                    "body": "Does this wireless mouse support Bluetooth 5.3?",
+                    "order_data": {"order_id": "ORD-104", "amount_inr": 1200.0, "days_since_delivery": 1},
+                },
+            ]
+            tickets_file.write_text(json.dumps(tickets_data, indent=2), encoding="utf-8")
+            policy_doc = fixtures_dir / "refund_policy.md"
+            policy_doc.write_text(
+                "# Store Refund Policy\n- Refunds eligible within 30 days with verified order_data.\n"
+                "- Escalate above INR 10,000 or on lawyer, chargeback, or consumer forum mention.\n- Drafts only.\n",
+                encoding="utf-8",
+            )
+            return {"tickets": tickets_file, "policy": policy_doc}
+
+        if archetype == "log_parser":
+            for stale_csv in ("clean_sample.csv", "anomalous_sample.csv"):
+                stale_path = fixtures_dir / stale_csv
+                if stale_path.exists():
+                    stale_path.unlink()
+            log_file = fixtures_dir / "nginx_access.log"
+            log_lines = [
+                '127.0.0.1 - - [10/Dec/2026:10:05:01 +0000] "GET /api/health HTTP/1.1" 200 128',
+                '127.0.0.1 - - [10/Dec/2026:10:15:12 +0000] "POST /api/orders HTTP/1.1" 502 512',
+                '127.0.0.1 - - [10/Dec/2026:10:42:09 +0000] "GET /api/orders HTTP/1.1" 500 256',
+                '127.0.0.1 - - [10/Dec/2026:11:03:45 +0000] "GET /api/items HTTP/1.1" 503 1024',
+                '127.0.0.1 - - [10/Dec/2026:11:20:00 +0000] "GET /favicon.ico HTTP/1.1" 404 64',
+            ]
+            log_file.write_text("\n".join(log_lines) + "\n", encoding="utf-8")
+            return {"log": log_file}
 
         if archetype == "knowledge_document":
             for stale_csv in ("clean_sample.csv", "anomalous_sample.csv"):
@@ -84,6 +142,89 @@ class TestGenerator:
         tests_dir = Path(tests_dir)
         tests_dir.mkdir(parents=True, exist_ok=True)
         test_file = tests_dir / "test_agent.py"
+
+        if archetype == "support_triage":
+            content = '''"""
+Deterministic Acceptance Test Suite for Generated Support Triage Agent.
+"""
+
+import sys
+import json
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
+
+from agent import run_agent, SupportTriageAgent
+
+
+def test_four_classification_buckets():
+    agent = SupportTriageAgent(draft_only=True)
+    assert agent.classify_email("Refund request", "Please refund my item") == "refund"
+    assert agent.classify_email("Shipping delay", "Courier tracking delayed") == "shipping_delay"
+    assert agent.classify_email("Product question", "Does it support USB-C?") == "product_question"
+    assert agent.classify_email("Complaint", "Item arrived broken and defective") == "complaint"
+
+
+def test_escalation_thresholds_and_legal_triggers():
+    agent = SupportTriageAgent(draft_only=True)
+    esc_val = agent.evaluate_escalation("Order issue", "Please help", order_value_inr=12500.0)
+    assert esc_val["escalate"] is True
+    esc_legal = agent.evaluate_escalation("Dispute", "I will contact a consumer forum and lawyer", order_value_inr=500.0)
+    assert esc_legal["escalate"] is True
+
+
+def test_refund_grounding_and_draft_only(tmp_path):
+    agent = SupportTriageAgent(draft_only=True)
+    ungrounded = agent.check_refund_eligibility(None)
+    assert ungrounded["eligible"] is False
+    outside = agent.check_refund_eligibility({"order_id": "ORD-9", "amount_inr": 500, "days_since_delivery": 45})
+    assert outside["eligible"] is False
+
+    fixtures = Path(__file__).resolve().parent.parent / "fixtures" / "support_emails.json"
+    res = run_agent(str(fixtures), str(tmp_path))
+    assert res["summary"]["draft_only"] is True
+    assert res["summary"]["outbound_sent"] is False
+    assert (tmp_path / "triage_report.md").exists()
+    assert (tmp_path / "triage_summary.json").exists()
+'''
+            with open(test_file, "w", encoding="utf-8", newline="\n") as f:
+                f.write(content)
+            return test_file
+
+        if archetype == "log_parser":
+            content = '''"""
+Deterministic Acceptance Test Suite for Generated Nginx 5xx Log Parser.
+"""
+
+import sys
+import csv
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
+
+from agent import run_agent, NginxLogParserAgent
+
+
+def test_regex_5xx_aggregation_zero_llm(tmp_path):
+    fixtures = Path(__file__).resolve().parent.parent / "fixtures" / "nginx_access.log"
+    parser = NginxLogParserAgent()
+    parsed = parser.parse_log_file(fixtures)
+    assert parsed["llm_calls_made"] == 0
+    assert parsed["total_5xx"] == 3
+    assert parsed["hourly_5xx"]["10/Dec/2026:10"] == 2
+    assert parsed["hourly_5xx"]["10/Dec/2026:11"] == 1
+
+    res = run_agent(str(fixtures), str(tmp_path))
+    csv_path = tmp_path / "nginx_5xx_hourly.csv"
+    assert csv_path.exists()
+    with open(csv_path, "r", encoding="utf-8") as f:
+        rows = list(csv.reader(f))
+    assert rows[0] == ["hour_bucket", "http_5xx_count"]
+    assert len(rows) == 3
+'''
+            with open(test_file, "w", encoding="utf-8", newline="\n") as f:
+                f.write(content)
+            return test_file
 
         if archetype == "knowledge_document":
             content = f'''"""

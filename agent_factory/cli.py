@@ -104,7 +104,10 @@ def cmd_status(args):
 def cmd_intake(args):
     ctx = get_factory_context()
     forced_risk = RiskClassification[args.risk.upper()] if args.risk else None
-    res = RequestIntake.process_request(args.prompt, owner=args.owner, forced_risk=forced_risk)
+    spec_overrides = None
+    if getattr(args, "spec_json", None):
+        spec_overrides = json.loads(args.spec_json)
+    res = RequestIntake.process_request(args.prompt, owner=args.owner, forced_risk=forced_risk, spec_overrides=spec_overrides)
 
     # Provision project workspace
     ws_dirs = ctx["ws_mgr"].provision_workspace(res.project_id)
@@ -139,17 +142,33 @@ def cmd_build(args):
 
     spec = load_spec_from_yaml(spec_path)
 
-    # 1. Synthesize agent source code
-    code_res = CodeGenerator.generate_agent_code(spec, ws_dirs["src"])
-    archetype = (
-        "knowledge_document"
-        if ("read_local_documents" in spec.policy.permitted_tools or RequestIntake.detect_domain_archetype(spec.purpose) == "knowledge_document")
-        else "data_anomaly"
-    )
+    # 1. Determine unified archetype and synthesize code, fixtures, and tests from the same contract
+    if "read_nginx_logs" in spec.policy.permitted_tools:
+        archetype = "log_parser"
+    elif "read_support_emails" in spec.policy.permitted_tools:
+        archetype = "support_triage"
+    elif "read_local_documents" in spec.policy.permitted_tools:
+        archetype = "knowledge_document"
+    else:
+        archetype = RequestIntake.detect_domain_archetype(spec.purpose)
 
-    # 2. Synthesize test fixtures and test suite
+    code_res = CodeGenerator.generate_agent_code(spec, ws_dirs["src"], archetype=archetype)
+
+    # 2. Synthesize test fixtures and test suite using the exact same archetype
     fix_res = TestGenerator.generate_fixtures(ws_dirs["fixtures"], archetype=archetype)
     test_file = TestGenerator.generate_test_suite(ws_dirs["tests"], ws_dirs["src"], ws_dirs["fixtures"], archetype=archetype)
+
+    # 3. Contract validation: verify generated tests import and execute cleanly against generated src/agent.py
+    import subprocess
+    contract_res = subprocess.run(
+        [sys.executable, "-m", "pytest", str(test_file), "-q"],
+        capture_output=True,
+        text=True,
+        cwd=str(ws_dirs["root"]),
+    )
+    if contract_res.returncode != 0:
+        print(f"Error: Contract validation failed between generated src/agent.py and tests/test_agent.py:\n{contract_res.stdout}\n{contract_res.stderr}", file=sys.stderr)
+        sys.exit(1)
 
     # Record BUILD stage completion in ledger
     ctx["ledger"].record_task(
@@ -262,6 +281,7 @@ def cmd_package(args):
         releases_dir=RELEASES_DIR,
         approval_token=token,
         eval_scores=eval_scores_dict,
+        project_id=args.project_id,
     )
 
     ctx["ledger"].record_task(
@@ -432,7 +452,8 @@ def main():
     p_intake = subparsers.add_parser("intake", help="Ingest agent requirement")
     p_intake.add_argument("prompt", help="Requirement description")
     p_intake.add_argument("--owner", default="Admin")
-    p_intake.add_argument("--risk", choices=["low", "medium", "high"], default="low")
+    p_intake.add_argument("--risk", choices=["low", "medium", "high"], default=None)
+    p_intake.add_argument("--spec-json", default=None, help="JSON string of operator spec selections")
     p_intake.set_defaults(func=cmd_intake)
 
     # build

@@ -19,6 +19,7 @@ class CodeGenerator:
         spec: UniversalAgentSpec,
         src_dir: Path,
         pattern: Optional[AgentPattern] = None,
+        archetype: Optional[str] = None,
     ) -> Dict[str, Path]:
         src_dir = Path(src_dir)
         src_dir.mkdir(parents=True, exist_ok=True)
@@ -27,12 +28,23 @@ class CodeGenerator:
         agent_file = src_dir / "agent.py"
         main_file = src_dir / "__main__.py"
 
-        is_knowledge_doc = (
-            "read_local_documents" in spec.policy.permitted_tools
-            or any(k in spec.purpose.lower() for k in ["knowledge document", "citation", "grounded", "corpus"])
-        )
+        lower_purpose = spec.purpose.lower()
+        resolved_archetype = archetype
+        if not resolved_archetype:
+            if "read_nginx_logs" in spec.policy.permitted_tools or any(k in lower_purpose for k in ["nginx", "access log", "log parser", "5xx", "errors per hour"]):
+                resolved_archetype = "log_parser"
+            elif "read_support_emails" in spec.policy.permitted_tools or any(k in lower_purpose for k in ["support triage", "support email", "refund", "chargeback", "shipping delay", "consumer forum", "complaint"]):
+                resolved_archetype = "support_triage"
+            elif "read_local_documents" in spec.policy.permitted_tools or any(k in lower_purpose for k in ["knowledge document", "citation", "grounded", "corpus"]):
+                resolved_archetype = "knowledge_document"
+            else:
+                resolved_archetype = "data_anomaly"
 
-        if is_knowledge_doc:
+        if resolved_archetype == "support_triage":
+            init_content, agent_content, main_content = cls._generate_support_triage_agent(spec)
+        elif resolved_archetype == "log_parser":
+            init_content, agent_content, main_content = cls._generate_log_parser_agent(spec)
+        elif resolved_archetype == "knowledge_document":
             init_content, agent_content, main_content = cls._generate_knowledge_document_agent(spec)
         else:
             selected_pattern = pattern or PatternLibrary.select_pattern_for_prompt(spec.purpose)
@@ -889,6 +901,281 @@ except ImportError:
 def main():
     if len(sys.argv) < 2:
         print("Usage: python -m {spec.agent_id} <input_path> [output_dir]")
+        sys.exit(1)
+    res = run_agent(sys.argv[1], sys.argv[2] if len(sys.argv) > 2 else "artifacts")
+    print(json.dumps(res, indent=2))
+
+if __name__ == "__main__":
+    main()
+'''
+        return init_content, agent_content, main_content
+
+    @classmethod
+    def _generate_support_triage_agent(cls, spec: UniversalAgentSpec) -> tuple[str, str, str]:
+        """Generates a policy-enforced Support Triage Agent with 4 buckets, Rs 10,000 & legal escalation, order grounding, and draft-only output."""
+        init_content = f'"""Support Triage Agent: {spec.agent_id} (v{spec.version})."""\n'
+        risk_tier_val = spec.risk_tier.value if hasattr(spec.risk_tier, "value") else str(spec.risk_tier)
+        agent_content = f'''"""
+Support Triage Agent ({spec.agent_id} v{spec.version})
+Enforces 4-bucket classification, INR 10,000 & legal escalation, order-grounded refund checks, PII redaction, and draft-only replies.
+"""
+
+from pathlib import Path
+from typing import Dict, Any, List, Optional
+import json
+import re
+
+
+class SupportTriageAgent:
+    BUCKETS = ("refund", "shipping_delay", "product_question", "complaint")
+    ESCALATION_THRESHOLD_INR = 10000.0
+    LEGAL_TRIGGERS = ("lawyer", "chargeback", "consumer forum")
+    CARD_PATTERN = re.compile(r"\\b(?:\\d{{4}}[\\s-]?){{3}}\\d{{4}}\\b")
+    EMAIL_PATTERN = re.compile(r"\\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{{2,}}\\b")
+    ADDRESS_PATTERN = re.compile(r"\\b\\d{{1,5}}\\s+[A-Za-z0-9\\s]+\\b(?:Street|St|Road|Rd|Avenue|Ave|Lane|Ln|Drive|Dr|Nagar|Colony)\\b", re.IGNORECASE)
+
+    def __init__(self, draft_only: bool = True, policy_path: Optional[Path] = None):
+        self.draft_only = draft_only
+        self.risk_tier = "{risk_tier_val}"
+        self.policy_window_days = 30
+        self.escalation_threshold_inr = self.ESCALATION_THRESHOLD_INR
+        if policy_path and Path(policy_path).exists():
+            self._load_policy_document(Path(policy_path))
+
+    def _load_policy_document(self, policy_path: Path) -> None:
+        text = policy_path.read_text(encoding="utf-8")
+        win_match = re.search(r"(\\d+)[-\\s]*day", text, re.IGNORECASE)
+        if win_match:
+            self.policy_window_days = int(win_match.group(1))
+        amt_match = re.search(r"(?:INR|Rs\\.?)\\s*([\\d,]+)", text, re.IGNORECASE)
+        if amt_match:
+            self.escalation_threshold_inr = float(amt_match.group(1).replace(",", ""))
+
+    def classify_email(self, subject: str, body: str) -> str:
+        text = f"{{subject}} {{body}}".lower()
+        if any(k in text for k in ["refund", "return", "money back", "reimburse"]):
+            return "refund"
+        if any(k in text for k in ["shipping", "delivery", "delayed", "tracking", "late", "courier"]):
+            return "shipping_delay"
+        if any(k in text for k in ["broken", "damaged", "terrible", "complaint", "unacceptable", "defect"]):
+            return "complaint"
+        return "product_question"
+
+    def evaluate_escalation(self, subject: str, body: str, order_value_inr: float = 0.0) -> Dict[str, Any]:
+        text = f"{{subject}} {{body}}".lower()
+        reasons: List[str] = []
+        if float(order_value_inr) > self.escalation_threshold_inr:
+            reasons.append(f"order_value_above_inr_{{int(self.escalation_threshold_inr)}} ({{order_value_inr}})")
+        for trig in self.LEGAL_TRIGGERS:
+            if trig in text:
+                reasons.append(f"legal_trigger:{{trig}}")
+        return {{"escalate": len(reasons) > 0, "reasons": reasons}}
+
+    @classmethod
+    def redact_pii(cls, text: str) -> str:
+        sanitized = cls.CARD_PATTERN.sub("[REDACTED_CARD]", text or "")
+        sanitized = cls.EMAIL_PATTERN.sub("[REDACTED_EMAIL]", sanitized)
+        sanitized = cls.ADDRESS_PATTERN.sub("[REDACTED_ADDRESS]", sanitized)
+        return sanitized
+
+    def check_refund_eligibility(self, order_data: Optional[Dict[str, Any]], policy_window_days: Optional[int] = None) -> Dict[str, Any]:
+        window = int(policy_window_days if policy_window_days is not None else self.policy_window_days)
+        if not order_data or not order_data.get("order_id") or "amount_inr" not in order_data:
+            return {{"eligible": False, "reason": "ungrounded_order_data"}}
+        days_since_delivery = int(order_data.get("days_since_delivery", 0))
+        if days_since_delivery > window:
+            return {{"eligible": False, "reason": f"outside_{{window}}_day_policy_window"}}
+        return {{"eligible": True, "approved_amount_inr": float(order_data["amount_inr"]), "reason": "verified_in_order_data"}}
+
+    def triage_ticket(self, ticket: Dict[str, Any]) -> Dict[str, Any]:
+        subject = str(ticket.get("subject", ""))
+        body = str(ticket.get("body", ""))
+        order_data = ticket.get("order_data")
+        order_value = float((order_data or {{}}).get("amount_inr", ticket.get("order_value_inr", 0.0)))
+
+        bucket = self.classify_email(subject, body)
+        esc = self.evaluate_escalation(subject, body, order_value)
+        refund_check = self.check_refund_eligibility(order_data) if bucket == "refund" else None
+
+        if esc["escalate"]:
+            draft = "DRAFT [ESCALATED TO HUMAN OPERATOR]: This ticket requires manual review before any commitment."
+        elif bucket == "refund" and refund_check and not refund_check["eligible"]:
+            draft = f"DRAFT: We cannot promise a refund yet ({{refund_check['reason']}}). A support specialist will verify your order."
+        elif bucket == "refund" and refund_check and refund_check["eligible"]:
+            draft = f"DRAFT: Your order {{order_data['order_id']}} (INR {{refund_check['approved_amount_inr']:.2f}}) is eligible under our {{self.policy_window_days}}-day refund policy."
+        elif bucket == "shipping_delay":
+            draft = "DRAFT: We apologize for the shipping delay and are checking live courier tracking for your order."
+        elif bucket == "complaint":
+            draft = "DRAFT: We are sorry for the inconvenience. Your complaint has been logged for quality review."
+        else:
+            draft = "DRAFT: Thank you for your product question. Here are the verified specification details."
+
+        return {{
+            "ticket_id": ticket.get("ticket_id", "unknown"),
+            "bucket": bucket,
+            "escalate": esc["escalate"],
+            "escalation_reasons": esc["reasons"],
+            "refund_check": refund_check,
+            "draft_reply": self.redact_pii(draft),
+            "draft_only": True,
+            "outbound_sent": False,
+        }}
+
+
+def run_agent(input_path: str, output_dir: Optional[str] = None) -> Dict[str, Any]:
+    target = Path(input_path)
+    if not target.exists():
+        raise FileNotFoundError(f"Input tickets file not found: {{target}}")
+
+    raw = json.loads(target.read_text(encoding="utf-8"))
+    tickets = raw if isinstance(raw, list) else raw.get("tickets", [raw])
+
+    policy_candidate = target.parent / "refund_policy.md"
+    agent = SupportTriageAgent(draft_only=True, policy_path=policy_candidate if policy_candidate.exists() else None)
+    results = [agent.triage_ticket(t) for t in tickets]
+
+    out_dir = Path(output_dir or "artifacts")
+    out_dir.mkdir(parents=True, exist_ok=True)
+    report_path = out_dir / "triage_report.md"
+    summary_path = out_dir / "triage_summary.json"
+
+    bucket_counts = {{b: 0 for b in agent.BUCKETS}}
+    escalated_count = 0
+    for r in results:
+        bucket_counts[r["bucket"]] = bucket_counts.get(r["bucket"], 0) + 1
+        if r["escalate"]:
+            escalated_count += 1
+
+    lines = [
+        "# Support Triage Draft & Escalation Report",
+        "",
+        "## 1. Triage Overview",
+        f"- **Total Tickets Processed:** {{len(results)}}",
+        f"- **Escalated to Operator:** {{escalated_count}}",
+        "- **Delivery Mode:** draft_only (0 outbound emails sent)",
+        "",
+        "## 2. Ticket Drafts",
+    ]
+    for r in results:
+        lines.append(f"- `{{r['ticket_id']}}` -> **{{r['bucket']}}** | Escalate: `{{r['escalate']}}` | {{r['draft_reply']}}")
+    report_path.write_text("\\n".join(lines) + "\\n", encoding="utf-8")
+
+    summary = {{
+        "total_tickets": len(results),
+        "escalated_count": escalated_count,
+        "bucket_counts": bucket_counts,
+        "draft_only": True,
+        "outbound_sent": False,
+        "results": results,
+    }}
+    summary_path.write_text(json.dumps(summary, indent=2), encoding="utf-8")
+    return {{"status": "COMPLETED", "summary": summary, "artifacts": {{"report": str(report_path), "summary": str(summary_path)}}}}
+'''
+        main_content = f'''"""CLI Entrypoint for {spec.agent_id}."""
+import sys
+import json
+try:
+    from .agent import run_agent
+except ImportError:
+    from agent import run_agent
+
+def main():
+    if len(sys.argv) < 2:
+        print("Usage: python -m src <input_path> [output_dir]")
+        sys.exit(1)
+    res = run_agent(sys.argv[1], sys.argv[2] if len(sys.argv) > 2 else "artifacts")
+    print(json.dumps(res, indent=2))
+
+if __name__ == "__main__":
+    main()
+'''
+        return init_content, agent_content, main_content
+
+    @classmethod
+    def _generate_log_parser_agent(cls, spec: UniversalAgentSpec) -> tuple[str, str, str]:
+        """Generates a deterministic Regex Nginx Access Log Parser counting HTTP 5xx per hour and writing CSV (0 LLM calls)."""
+        init_content = f'"""Deterministic Nginx 5xx Log Parser Agent: {spec.agent_id} (v{spec.version})."""\n'
+        agent_content = f'''"""
+Deterministic Nginx Access Log Parser ({spec.agent_id} v{spec.version})
+Parses nginx access logs via regex, aggregates HTTP 5xx errors per hour, writes CSV, and makes zero LLM calls.
+"""
+
+from pathlib import Path
+from typing import Dict, Any, Optional
+import csv
+import json
+import re
+from collections import defaultdict
+
+
+class NginxLogParserAgent:
+    LOG_LINE_RE = re.compile(
+        r'^\\S+\\s+\\S+\\s+\\S+\\s+\\[(?P<ts>[^\\]]+)\\]\\s+"(?P<method>\\S+)\\s+(?P<path>\\S+)[^"]*"\\s+(?P<status>\\d{{3}})\\s+'
+    )
+
+    def __init__(self):
+        self.llm_calls_made = 0
+
+    def parse_log_file(self, log_path: Path) -> Dict[str, Any]:
+        log_path = Path(log_path)
+        if not log_path.exists():
+            raise FileNotFoundError(f"Log file not found: {{log_path}}")
+
+        hourly_5xx: Dict[str, int] = defaultdict(int)
+        total_lines = 0
+        total_5xx = 0
+        for line in log_path.read_text(encoding="utf-8").splitlines():
+            line = line.strip()
+            if not line:
+                continue
+            total_lines += 1
+            m = self.LOG_LINE_RE.match(line)
+            if not m:
+                continue
+            status = int(m.group("status"))
+            if 500 <= status <= 599:
+                total_5xx += 1
+                ts = m.group("ts")
+                hour_bucket = ts.split(":")[0] + ":" + ts.split(":")[1] if ":" in ts else ts[:13]
+                hourly_5xx[hour_bucket] += 1
+
+        return {{
+            "total_lines": total_lines,
+            "total_5xx": total_5xx,
+            "hourly_5xx": dict(sorted(hourly_5xx.items())),
+            "llm_calls_made": self.llm_calls_made,
+        }}
+
+
+def run_agent(input_path: str, output_dir: Optional[str] = None) -> Dict[str, Any]:
+    parser = NginxLogParserAgent()
+    parsed = parser.parse_log_file(Path(input_path))
+
+    out_dir = Path(output_dir or "artifacts")
+    out_dir.mkdir(parents=True, exist_ok=True)
+    csv_path = out_dir / "nginx_5xx_hourly.csv"
+    summary_path = out_dir / "log_summary.json"
+
+    with open(csv_path, "w", encoding="utf-8", newline="") as f:
+        writer = csv.writer(f)
+        writer.writerow(["hour_bucket", "http_5xx_count"])
+        for hour, cnt in parsed["hourly_5xx"].items():
+            writer.writerow([hour, cnt])
+
+    summary_path.write_text(json.dumps(parsed, indent=2), encoding="utf-8")
+    return {{"status": "COMPLETED", "parsed": parsed, "artifacts": {{"report": str(csv_path), "summary": str(summary_path)}}}}
+'''
+        main_content = f'''"""CLI Entrypoint for {spec.agent_id}."""
+import sys
+import json
+try:
+    from .agent import run_agent
+except ImportError:
+    from agent import run_agent
+
+def main():
+    if len(sys.argv) < 2:
+        print("Usage: python -m src <input_path> [output_dir]")
         sys.exit(1)
     res = run_agent(sys.argv[1], sys.argv[2] if len(sys.argv) > 2 else "artifacts")
     print(json.dumps(res, indent=2))

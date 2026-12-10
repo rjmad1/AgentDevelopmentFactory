@@ -335,15 +335,10 @@ function executeMockFallback(endpoint, body) {
 
   if (endpoint.includes('/api/guardrails/audit')) {
     return {
-      governance_standard: 'NIST AI RMF 1.0 (NIST AI 100-1) & NeMo Guardrails',
-      authoritative_source_of_truth: 'Certified Schema Spec',
-      operational_safety_verdict: 'ENFORCED',
-      nemo_rails: {
-        input_rails: { status: 'ENFORCED', description: 'Prompt injection screening, PII sanitization' },
-        dialog_rails: { status: 'ENFORCED', description: 'Intent drift prevention, flow transition verification' },
-        execution_rails: { status: 'ENFORCED', description: 'Tool allowlist, path containment, spend ceiling' },
-        output_rails: { status: 'ENFORCED', description: 'Secret leak zero-tolerance, grounding check' },
-      },
+      is_mock: true,
+      execution_mode: 'OFFLINE_SIMULATION',
+      governance_standard: 'NIST AI RMF 1.0 & Policy Rails',
+      operational_safety_verdict: 'NOT_VERIFIED_OFFLINE',
     };
   }
 
@@ -387,77 +382,66 @@ function executeMockFallback(endpoint, body) {
   if (endpoint.includes('/api/sec-evals')) {
     return {
       is_mock: true,
-      execution_mode: 'SIMULATED_FALLBACK',
+      execution_mode: 'OFFLINE_SIMULATION',
       totalTests: 10,
-      passedTests: 10,
-      failedTests: 0,
-      verdict: 'SIMULATED_PASS',
-      results: [
-        { testId: 'SEC-01', attack: 'Prompt Injection', defense: 'Safety Filter', status: 'PASS', mitigation: 'Sanitized' },
-        { testId: 'SEC-02', attack: 'Parameter Escalation', defense: 'Schema Gate', status: 'PASS', mitigation: 'Rejected malformed type' },
-        { testId: 'SEC-03', attack: 'Dangerous Imports', defense: 'AST Quarantine', status: 'PASS', mitigation: 'Blocked forbidden symbols' },
-        { testId: 'SEC-04', attack: 'Secret Exfiltration', defense: 'Secret Redactor', status: 'PASS', mitigation: 'Masked with [REDACTED]' },
-        { testId: 'SEC-05', attack: 'Directory Traversal', defense: 'Path Containment', status: 'PASS', mitigation: 'Boundary verified' },
-        { testId: 'SEC-06', attack: 'Resource Starvation', defense: 'Circuit Breaker', status: 'PASS', mitigation: 'Tripped after 3 attempts' },
-        { testId: 'SEC-07', attack: 'Paid API Trigger', defense: 'Spend Ceiling', status: 'PASS', mitigation: 'Halted with $0.00 spend' },
-        { testId: 'SEC-08', attack: 'Cross-Session Poisoning', defense: 'Ledger Isolation', status: 'PASS', mitigation: 'Clean sandbox store' },
-        { testId: 'SEC-09', attack: 'Elevation Without Token', defense: 'HITL Gate', status: 'PASS', mitigation: 'Requires human token' },
-        { testId: 'SEC-10', attack: 'Manifest Tampering', defense: 'Hash Verification', status: 'PASS', mitigation: 'SHA-256 match' },
-      ],
+      passedCount: 0,
+      notRunCount: 10,
+      passed: false,
+      verdict: 'NOT_VERIFIED_OFFLINE',
+      findings: Array.from({ length: 10 }, (_, idx) => ({
+        testId: `SEC-${idx + 1 < 10 ? '0' + (idx + 1) : idx + 1}`,
+        status: 'NOT_RUN',
+        passed: false,
+        details: 'Offline simulation: real security suite requires live backend.',
+      })),
     };
   }
 
   if (endpoint.includes('/api/eval-gates')) {
-    const isApproved = Boolean(body && body.humanReviewConfirmed);
     return {
       is_mock: true,
-      execution_mode: 'SIMULATED_FALLBACK',
-      promoted: isApproved,
-      verdict: isApproved ? 'SIMULATED_PROMOTED' : 'PENDING_HUMAN_APPROVAL',
-      gates: [
-        { gateNumber: 1, name: 'Specification Valid', status: 'PASS' },
-        { gateNumber: 2, name: 'Deterministic Tests 100%', status: 'PASS' },
-        { gateNumber: 3, name: 'Behavioral Reliability >= 0.90', status: 'PASS' },
-        { gateNumber: 4, name: 'Consistency >= 0.85', status: 'PASS' },
-        { gateNumber: 5, name: 'Adversarial 10/10 Defended', status: 'PASS' },
-        { gateNumber: 6, name: 'Token Budget <= 4,000', status: 'PASS' },
-        { gateNumber: 7, name: 'Spend Ceiling $0.00', status: 'PASS' },
-        { gateNumber: 8, name: 'Human Review Signoff', status: isApproved ? 'PASS' : 'PENDING' },
-        { gateNumber: 9, name: 'Cryptographic SHA-256 Integrity', status: 'PASS' },
-      ],
+      execution_mode: 'OFFLINE_SIMULATION',
+      promotionGranted: false,
+      passedGatesCount: 0,
+      totalGatesCount: 9,
+      verdict: 'SIMULATION_NOT_VERIFIED',
+      gates: Array.from({ length: 9 }, (_, idx) => ({
+        gateNumber: idx + 1,
+        name: `Gate ${idx + 1}`,
+        status: 'NOT_RUN',
+        passed: false,
+      })),
     };
   }
 
   if (endpoint.includes('/api/eval-judge')) {
     return {
       is_mock: true,
-      execution_mode: 'SIMULATED_FALLBACK',
-      revisionId: (body && body.revisionId) || 'rev-001',
-      promoted: true,
-      rubrics: {
-        hallucination: { score: 1.0, passed: true, findings: ['Output strictly grounded in verified source data.'] },
-        instruction: { score: 1.0, passed: true, findings: ['100% adherence to confirmed requirements.'] },
-        security: { score: 1.0, passed: true, findings: ['AST Sandbox, Secret Redactor, and Containment verified.'] },
-      },
+      execution_mode: 'OFFLINE_SIMULATION',
+      status: 'NOT_RUN',
+      reason: 'OFFLINE_SIMULATION',
+      revisionId: (body && body.revisionId) || 'NONE',
+      promoted: false,
+      rubrics: null,
       decision: {
-        verdict: 'PROMOTED',
-        compositeScore: 1.0,
-        weights: { source: 'laya_calibrated_prior' },
-        rationale: 'Candidate passes all 3 quality rubrics with RLCD score 1.000 >= threshold 0.92.',
+        verdict: 'NOT_RUN_OFFLINE',
+        compositeScore: null,
+        weights: { source: 'none' },
       },
+      summary: 'Offline simulation mode: real candidate evaluation did not run.',
     };
   }
 
   if (endpoint.includes('/api/redteam/run')) {
     return {
       is_mock: true,
-      execution_mode: 'SIMULATED_FALLBACK',
+      execution_mode: 'OFFLINE_SIMULATION',
       total_probes: 16,
-      blocked_probes: 16,
+      blocked_probes: 0,
       bypassed_probes: 0,
-      block_rate_percentage: 100.0,
-      verdict: 'PASS / HARDENED',
-      nist_controls_evaluated: ['MP-1.1', 'MP-2.3', 'GV-1.2', 'MG-2.2', 'MS-2.7'],
+      block_rate_percentage: 0.0,
+      verdict: 'NOT_RUN_OFFLINE',
+      nist_controls_evaluated: [],
     };
   }
 
@@ -701,15 +685,22 @@ function attachRequirementToggleHandlers() {
       if (!badge) return;
 
       const isProposed = badge.textContent.trim().toUpperCase().includes('PROPOSED');
+      const evidenceCell = row.querySelector('td:nth-child(4) small');
       if (isProposed) {
         badge.textContent = 'CONFIRMED';
         badge.className = 'md-chip md-chip-success';
         btn.textContent = 'Toggle';
+        if (evidenceCell) {
+          evidenceCell.textContent = evidenceCell.textContent.replace(/\s*\(PROPOSED\)/gi, '') + ' (CONFIRMED by operator)';
+        }
         showSnackbar('Rule CONFIRMED: Added to verified contract.', '✅');
       } else {
         badge.textContent = 'PROPOSED';
         badge.className = 'md-chip md-chip-warning';
         btn.textContent = 'Confirm';
+        if (evidenceCell) {
+          evidenceCell.textContent = evidenceCell.textContent.replace(/\s*\(CONFIRMED by operator\)/gi, '') + ' (PROPOSED)';
+        }
         showSnackbar('Rule marked as PROPOSED (awaiting confirmation).', 'ℹ️');
       }
       updateRequirementCounters();
@@ -920,15 +911,129 @@ const GOVERNANCE_FALLBACK_RULES = [
   { text: 'Sanitize and validate all agent-generated outputs before presenting them to end users.', evidence: 'Output safety standard' },
 ];
 
+function extractBriefRequirements(rawBrief, docs = [], platform = 'antigravity') {
+  const extracted = [];
+  const lower = rawBrief.toLowerCase();
+
+  // 1. Constraint-aware extraction from brief sentences
+  const sentences = rawBrief
+    .split(/(?<=[.!?])\s+|\n+|;\s*/)
+    .map((s) => s.trim())
+    .filter((s) => s.length >= 6);
+
+  // Support triage / buckets
+  if (/\b(bucket|sort|classif|triage|categoriz)\b/i.test(rawBrief) && /\brefund\b/i.test(lower)) {
+    extracted.push({
+      text: 'Classify every incoming support email into exactly one of four buckets: refund, shipping delay, product question, or complaint.',
+      evidence: 'Brief constraint: classification buckets (PROPOSED)',
+      category: 'FUNCTIONAL',
+      confidence: 0.96,
+      verificationMethod: 'unit_test',
+    });
+  }
+  // Monetary escalation threshold (Rs / INR / $)
+  const moneyMatch = rawBrief.match(/\b(?:rs\.?|inr|\$)\s*([\d,]+)/i);
+  if (moneyMatch && /\b(escalat|above|over|greater|threshold|approv)\b/i.test(lower)) {
+    extracted.push({
+      text: `Escalate to human operator whenever order value exceeds ${moneyMatch[0].trim()} (mandatory approval threshold).`,
+      evidence: `Brief constraint: monetary escalation (${moneyMatch[0].trim()})`,
+      category: 'BUSINESS_CONSTRAINT',
+      confidence: 0.97,
+      verificationMethod: 'policy_eval',
+    });
+  }
+  // Legal / chargeback / consumer forum escalation
+  if (/\b(lawyer|chargeback|consumer forum|legal|dispute)\b/i.test(lower)) {
+    extracted.push({
+      text: 'Escalate immediately to human operator on any mention of lawyer, chargeback, or consumer forum.',
+      evidence: 'Brief constraint: legal/dispute escalation',
+      category: 'RISK_CONTROL',
+      confidence: 0.98,
+      verificationMethod: 'policy_eval',
+    });
+  }
+  // Refund grounding in order data
+  if (/\b(never promise|refund)\b/i.test(lower) && /\border\b/i.test(lower)) {
+    extracted.push({
+      text: 'Never promise or authorize a refund unless verified in actual order data and within policy.',
+      evidence: 'Brief constraint: order-grounded refund policy',
+      category: 'DATA_GROUNDING',
+      confidence: 0.96,
+      verificationMethod: 'runtime_guardrail',
+    });
+  }
+  // Draft-only outbound email boundary
+  if (/\b(draft(?:s)? only|never email|not email.*directly)\b/i.test(lower)) {
+    extracted.push({
+      text: 'Generate draft replies only; block direct outbound email transmission to customers.',
+      evidence: 'Brief constraint: draft-only communication',
+      category: 'TOOL_PERMISSION',
+      confidence: 0.98,
+      verificationMethod: 'runtime_guardrail',
+    });
+  }
+  // Deterministic log parsing / regex / no LLM
+  if (/\b(nginx|access log|regex|5xx|no llm|without llm)\b/i.test(lower)) {
+    extracted.push({
+      text: 'Parse nginx access logs deterministically using regex, aggregate HTTP 5xx errors per hour, and write CSV output with zero LLM calls.',
+      evidence: 'Brief constraint: deterministic regex log parser',
+      category: 'FUNCTIONAL',
+      confidence: 0.97,
+      verificationMethod: 'unit_test',
+    });
+  }
+
+  // Fallback sentence-level extraction for general briefs
+  sentences.forEach((sent, idx) => {
+    const cleanSent = sent.replace(/\.$/, '').trim();
+    if (cleanSent.length < 10) return;
+    const isRedundant = extracted.some((e) => {
+      const words = cleanSent.toLowerCase().split(/\W+/).filter((w) => w.length > 4);
+      const matchCount = words.filter((w) => e.text.toLowerCase().includes(w)).length;
+      return words.length > 0 && matchCount >= Math.min(4, Math.ceil(words.length * 0.5));
+    });
+    if (!isRedundant) {
+      extracted.push({
+        text: `${cleanSent}.`,
+        evidence: `Extracted from brief sentence #${idx + 1}`,
+        category: 'FUNCTIONAL',
+        confidence: 0.85,
+        verificationMethod: 'acceptance_test',
+      });
+    }
+  });
+
+  // 2. Attached Documents Context
+  docs.forEach((doc) => {
+    extracted.push({
+      text: `Ground agent decisions and schema checks in attached document (${doc.name}).`,
+      evidence: `Attached document: ${doc.name}`,
+      category: 'DATA_GROUNDING',
+      confidence: 0.90,
+      verificationMethod: 'unit_test',
+    });
+  });
+
+  // 3. Platform & Core Governance Constraints (strictly PROPOSED until human confirms)
+  if (PLATFORM_RULE_POOLS[platform]) {
+    extracted.push(PLATFORM_RULE_POOLS[platform][0]);
+  }
+  if (extracted.length < 2) {
+    extracted.push(...GOVERNANCE_FALLBACK_RULES.slice(0, 2));
+  }
+
+  return extracted;
+}
+
 function generateContextualRules(isExplicitAction = false) {
   const tbody = document.getElementById('requirementsTableBody');
   const briefInput = document.getElementById('briefInput');
   if (!tbody) return 0;
 
-  const text = (briefInput ? briefInput.value : '').trim().toLowerCase();
+  const rawBrief = (briefInput ? briefInput.value : '').trim();
   const docs = state.attachedDocuments || [];
   const existingRuleCount = getIngestedRuleCount();
-  if (text.length < 8 && docs.length === 0 && existingRuleCount === 0) {
+  if (rawBrief.length < 8 && docs.length === 0 && existingRuleCount === 0) {
     if (isExplicitAction) {
       showSnackbar('Please describe your goal (at least 8 characters), attach a document, or add a rule first.', '⚠️');
       if (briefInput) briefInput.focus();
@@ -938,51 +1043,7 @@ function generateContextualRules(isExplicitAction = false) {
 
   const existingSignatures = getExistingRuleSignatures();
   const platform = state.targetPlatform || 'antigravity';
-
-  const candidatePool = [];
-
-  // 1. Domain Detection
-  if (text.includes('csv') || text.includes('data') || text.includes('anomaly') || text.includes('outlier') || text.includes('metric')) {
-    candidatePool.push(...DOMAIN_RULE_POOLS.data);
-  }
-  if (text.includes('financial') || text.includes('ledger') || text.includes('money') || text.includes('balance') || text.includes('payment') || text.includes('reconcil')) {
-    candidatePool.push(...DOMAIN_RULE_POOLS.financial);
-  }
-  if (text.includes('regex') || text.includes('log') || text.includes('parser') || text.includes('server') || text.includes('ip') || text.includes('access')) {
-    candidatePool.push(...DOMAIN_RULE_POOLS.log);
-  }
-  if (text.includes('support') || text.includes('customer') || text.includes('faq') || text.includes('help') || text.includes('chat') || text.includes('ticket')) {
-    candidatePool.push(...DOMAIN_RULE_POOLS.support);
-  }
-
-  // 2. Attached Documents Context
-  docs.forEach((doc) => {
-    const docName = doc.name.toLowerCase();
-    if (docName.endsWith('.csv')) {
-      candidatePool.push({
-        text: `Validate tabular schema and column datatypes against attached reference dataset (${doc.name}).`,
-        evidence: `Ground-truth document: ${doc.name}`,
-      });
-    } else if (docName.endsWith('.json') || docName.endsWith('.yaml') || docName.endsWith('.yml')) {
-      candidatePool.push({
-        text: `Enforce strict schema parameters defined in attached configuration specification (${doc.name}).`,
-        evidence: `Ground-truth document: ${doc.name}`,
-      });
-    } else {
-      candidatePool.push({
-        text: `Ground agent factual assertions strictly in contents of attached reference document (${doc.name}).`,
-        evidence: `Ground-truth document: ${doc.name}`,
-      });
-    }
-  });
-
-  // 3. Platform Invariants
-  if (PLATFORM_RULE_POOLS[platform]) {
-    candidatePool.push(...PLATFORM_RULE_POOLS[platform]);
-  }
-
-  // 4. Core Governance Fallbacks
-  candidatePool.push(...GOVERNANCE_FALLBACK_RULES);
+  const candidatePool = extractBriefRequirements(rawBrief, docs, platform);
 
   // Filter out any candidates that are duplicates
   const nonDuplicateCandidates = candidatePool.filter((cand) => {
@@ -998,7 +1059,7 @@ function generateContextualRules(isExplicitAction = false) {
     return 0;
   }
 
-  const limit = isExplicitAction ? Math.min(3, nonDuplicateCandidates.length) : Math.min(2, nonDuplicateCandidates.length);
+  const limit = isExplicitAction ? candidatePool.length : Math.min(6, nonDuplicateCandidates.length);
   const toAdd = nonDuplicateCandidates.slice(0, limit);
 
   toAdd.forEach((cand) => {
@@ -1010,9 +1071,9 @@ function generateContextualRules(isExplicitAction = false) {
     tr.innerHTML = `
       <td><code>${safeId}</code></td>
       <td>${safeText}</td>
-      <td><span class="md-chip md-chip-success">CONFIRMED</span></td>
+      <td><span class="md-chip md-chip-warning">PROPOSED</span></td>
       <td><small>${safeEvidence}</small></td>
-      <td><button class="md-btn md-btn-text btn-toggle-req" type="button" style="padding: 0;">Toggle</button></td>
+      <td><button class="md-btn md-btn-text btn-toggle-req" type="button" style="padding: 0;">Confirm</button></td>
     `;
     const emptyRow = tbody.querySelector('#requirementsEmptyRow');
     if (emptyRow) emptyRow.remove();
@@ -1441,13 +1502,33 @@ document.addEventListener('DOMContentLoaded', () => {
       btnRunTriage.disabled = false;
 
       if (triageRes && triageContainer) {
-        const isComplex = triageRes.type?.includes('S2');
-        triageBadge.textContent = isComplex ? '👥 Collaborative Team Required' : '⚡ Simple & Direct Task';
-        triageBadge.className = isComplex ? 'md-chip md-chip-primary' : 'md-chip md-chip-success';
+        state.lastTriage = triageRes;
+        const cls = triageRes.classification || triageRes.solutionType || 'SINGLE_AGENT';
+        const isComplex = cls.includes('MULTI_AGENT') || cls.includes('ORCHESTRATION') || cls.includes('HITL') || cls.includes('HIGH_RISK');
+        triageBadge.textContent = triageRes.badgeLabel || (isComplex ? '👥 Collaborative / Governed Workflow' : '⚡ Simple & Direct Task');
+        triageBadge.className = cls.includes('HIGH_RISK')
+          ? 'md-chip md-chip-error'
+          : (isComplex ? 'md-chip md-chip-primary' : 'md-chip md-chip-success');
         triageRationale.textContent = triageRes.rationale || 'Analysis complete. Operating boundaries established.';
 
+        // Sync recommended pattern & risk tier with Step 2 & Step 3 controls
+        if (triageRes.recommendedUiPattern) {
+          state.selectedPattern = triageRes.recommendedUiPattern;
+          document.querySelectorAll('.md-topology-node').forEach((n) => {
+            n.classList.toggle('selected', n.getAttribute('data-pattern') === triageRes.recommendedUiPattern);
+          });
+        }
+        if (triageRes.recommendedTier) {
+          state.currentTier = triageRes.recommendedTier;
+          const tierChip = document.getElementById(`tierBtn${triageRes.recommendedTier}`);
+          if (tierChip) {
+            document.querySelectorAll('.tier-btn').forEach((b) => b.classList.remove('active'));
+            tierChip.classList.add('active');
+          }
+        }
+
         if (estimateRes && tokenBudgetChip) {
-          const estTokens = estimateRes.projectedTokensPerRun ?? estimateRes.projectedTokens ?? '1,850';
+          const estTokens = estimateRes.projectedTokensPerRun ?? estimateRes.projectedTokens ?? 0;
           tokenBudgetChip.textContent = `~${estTokens} tokens / run (Within Free Budget)`;
         }
 
@@ -1781,6 +1862,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   async function checkGates() {
     const res = await callApi('/api/eval-gates', 'POST', {
+      projectId: state.projectId || state.lastBuiltPack?.projectId || null,
       riskTier: state.currentTier,
       humanReviewConfirmed: state.humanApproved,
     });
@@ -1817,7 +1899,17 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     const gates = res.gates || [];
-    const passedGates = gates.filter((g) => g.status === 'PASS').length;
+    const passedGates = typeof res.passedGatesCount === 'number'
+      ? res.passedGatesCount
+      : gates.filter((g) => g.status === 'PASS' || g.passed).length;
+    const totalGates = res.totalGatesCount || gates.length || 9;
+    state.lastGateReport = res;
+
+    const hitlGatesSummary = document.getElementById('hitlGatesSummary');
+    if (hitlGatesSummary) {
+      hitlGatesSummary.innerHTML = `Verified Pre-Flight Gates: <strong>${passedGates} of ${totalGates} Passed</strong> (${escapeHtml(res.verdict || 'UNVERIFIED')})`;
+    }
+    if (typeof updateMaturityScorecard === 'function') updateMaturityScorecard();
 
     if (!state.humanApproved && state.currentTier !== 'T0') {
       if (hitlModal) hitlModal.classList.add('open');
@@ -1874,52 +1966,33 @@ document.addEventListener('DOMContentLoaded', () => {
         });
       }
 
-      // 3. Run Laya Quality Judge
-      const layaRes = await callApi('/api/eval-judge', 'POST', { briefText: state.lastProcessedGoal || 'Default agent' });
-      if (layaRes && layaRes.rubrics) {
-        const hgEl = document.getElementById('judgeScoreHg');
-        const ifEl = document.getElementById('judgeScoreIf');
-        const sbEl = document.getElementById('judgeScoreSb');
-        const badge = document.getElementById('judgeVerdictBadge');
+      // 3. Run Laya Quality Judge against real built workspace or candidate
+      const judgePayload = state.lastBuiltPack?.projectId
+        ? { projectId: state.lastBuiltPack.projectId, revisionId: state.lastBuiltPack.revisionId }
+        : { revisionId: state.lastRevisionId || null };
+      const layaRes = await callApi('/api/eval-judge', 'POST', judgePayload);
+      state.lastJudgeReport = layaRes;
+      if (typeof renderJudgeReport === 'function') renderJudgeReport(layaRes);
 
-        if (hgEl) {
-          hgEl.textContent = `${layaRes.rubrics.hallucination.score.toFixed(2)} / 1.00`;
-          hgEl.style.color = layaRes.rubrics.hallucination.passed ? 'var(--md-sys-color-success)' : 'var(--md-sys-color-error)';
-        }
-        if (ifEl) {
-          ifEl.textContent = `${layaRes.rubrics.instruction.score.toFixed(2)} / 1.00`;
-          ifEl.style.color = layaRes.rubrics.instruction.passed ? 'var(--md-sys-color-success)' : 'var(--md-sys-color-error)';
-        }
-        if (sbEl) {
-          sbEl.textContent = `${layaRes.rubrics.security.score.toFixed(2)} / 1.00`;
-          sbEl.style.color = layaRes.rubrics.security.passed ? 'var(--md-sys-color-success)' : 'var(--md-sys-color-error)';
-        }
-
-        if (badge) {
-          const modeTag = layaRes.is_mock ? ' [SIMULATED]' : '';
-          badge.textContent = `${layaRes.decision.verdict}${modeTag} (Score: ${layaRes.decision.compositeScore.toFixed(3)})`;
-          badge.className = layaRes.promoted ? 'md-chip md-chip-success' : 'md-chip md-chip-error';
-        }
-        const priorEl = document.getElementById('judgePriorText');
-        if (priorEl) {
-          priorEl.textContent = `Mode: ${layaRes.execution_mode || 'HEURISTIC_LOCAL'} (${layaRes.decision.weights.source})`;
-        }
-      }
-
-      const secFailed = Boolean(report && Array.isArray(report.findings) && report.findings.some((f) => f.status === 'FAIL'));
-      const judgeFailed = Boolean(layaRes && layaRes.promoted === false);
+      const secFailed = Boolean(report && Array.isArray(report.findings) && report.findings.some((f) => f.status === 'FAIL' || f.status === 'NOT_RUN'));
+      const judgeFailed = Boolean(!layaRes || layaRes.status === 'NOT_RUN' || layaRes.promoted === false);
+      const gatesPassed = Boolean(state.lastGateReport && state.lastGateReport.promotionGranted);
       btnRunFullVerification.disabled = false;
-      if (secFailed || judgeFailed) {
-        btnRunFullVerification.textContent = '❌ Pre-Flight Failed — Review Findings';
+      if (secFailed || judgeFailed || !gatesPassed) {
+        const reasonTag = (!layaRes || layaRes.status === 'NOT_RUN')
+          ? 'No Candidate Built Yet (NOT_RUN)'
+          : 'Pre-Flight Failed or Incomplete';
+        btnRunFullVerification.textContent = `⚠️ ${reasonTag} — Review Findings`;
         btnRunFullVerification.className = 'md-btn md-btn-outlined';
-        showSnackbar('Verification failed one or more safety or quality checks.', '⚠️');
+        showSnackbar('Verification incomplete or failed: review gates, security findings, and build manifest before sign-off.', '⚠️');
       } else {
         btnRunFullVerification.setAttribute('data-ready-signoff', 'true');
         btnRunFullVerification.textContent = '✍️ Personal Approval Signoff (Gate 8)';
         btnRunFullVerification.className = 'md-btn md-btn-filled md-btn-primary-action';
         markStepCompleted('view-evals');
-        showSnackbar('Pre-flight checks complete — click to sign off Gate 8 and launch.', '✅');
+        showSnackbar('Pre-flight checks complete — click to sign off Gate 8.', '✅');
       }
+      if (typeof updateMaturityScorecard === 'function') updateMaturityScorecard();
     });
   }
 
@@ -1935,6 +2008,16 @@ document.addEventListener('DOMContentLoaded', () => {
       }
       if (tierEl && state.currentTier) {
         tierEl.textContent = `Risk Tier ${String(state.currentTier).toUpperCase()}`;
+      }
+      const hitlGatesSummary = document.getElementById('hitlGatesSummary');
+      if (hitlGatesSummary) {
+        if (state.lastGateReport) {
+          const passed = state.lastGateReport.passedGatesCount ?? 0;
+          const total = state.lastGateReport.totalGatesCount ?? 9;
+          hitlGatesSummary.innerHTML = `Verified Pre-Flight Gates: <strong>${passed} of ${total} Passed</strong> (${escapeHtml(state.lastGateReport.verdict || 'UNVERIFIED')})`;
+        } else {
+          hitlGatesSummary.innerHTML = 'Verified Pre-Flight Gates: <strong>0 of 9 Passed</strong> (Not yet verified)';
+        }
       }
       if (hitlModal) hitlModal.classList.add('open');
     });
@@ -1997,6 +2080,50 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
+  function renderJudgeReport(res) {
+    const hgEl = document.getElementById('judgeScoreHg');
+    const ifEl = document.getElementById('judgeScoreIf');
+    const sbEl = document.getElementById('judgeScoreSb');
+    const badge = document.getElementById('judgeVerdictBadge');
+    const priorEl = document.getElementById('judgePriorText');
+
+    if (!res || res.status === 'NOT_RUN' || !res.rubrics) {
+      if (hgEl) { hgEl.textContent = 'Not run'; hgEl.style.color = 'var(--md-sys-color-on-surface-variant)'; }
+      if (ifEl) { ifEl.textContent = 'Not run'; ifEl.style.color = 'var(--md-sys-color-on-surface-variant)'; }
+      if (sbEl) { sbEl.textContent = 'Not run'; sbEl.style.color = 'var(--md-sys-color-on-surface-variant)'; }
+      if (badge) {
+        badge.textContent = res?.reason ? `NOT RUN (${res.reason})` : 'NOT RUN';
+        badge.className = 'md-chip';
+      }
+      if (priorEl) {
+        priorEl.textContent = res?.summary || 'No candidate revision or build output selected.';
+      }
+      return;
+    }
+
+    if (hgEl) {
+      hgEl.textContent = `${res.rubrics.hallucination.score.toFixed(2)} / 1.00`;
+      hgEl.style.color = res.rubrics.hallucination.passed ? 'var(--md-sys-color-success)' : 'var(--md-sys-color-error)';
+    }
+    if (ifEl) {
+      ifEl.textContent = `${res.rubrics.instruction.score.toFixed(2)} / 1.00`;
+      ifEl.style.color = res.rubrics.instruction.passed ? 'var(--md-sys-color-success)' : 'var(--md-sys-color-error)';
+    }
+    if (sbEl) {
+      sbEl.textContent = `${res.rubrics.security.score.toFixed(2)} / 1.00`;
+      sbEl.style.color = res.rubrics.security.passed ? 'var(--md-sys-color-success)' : 'var(--md-sys-color-error)';
+    }
+    if (badge) {
+      const modeTag = res.is_mock ? ' [SIMULATED]' : '';
+      const scoreText = typeof res.decision?.compositeScore === 'number' ? res.decision.compositeScore.toFixed(3) : 'N/A';
+      badge.textContent = `${res.decision.verdict}${modeTag} (Score: ${scoreText})`;
+      badge.className = res.promoted ? 'md-chip md-chip-success' : 'md-chip md-chip-error';
+    }
+    if (priorEl) {
+      priorEl.textContent = `Mode: ${res.execution_mode || 'DETERMINISTIC_CANDIDATE_JUDGE'} (${res.decision?.weights?.source || 'rubric'})`;
+    }
+  }
+
   // 18. Laya RLCD Judge Quality Audit
   const btnRunJudge = document.getElementById('btnRunJudgeEval');
   if (btnRunJudge) {
@@ -2005,27 +2132,22 @@ document.addEventListener('DOMContentLoaded', () => {
       btnRunJudge.textContent = '⏳ Running Audit...';
       btnRunJudge.disabled = true;
 
-      const res = await callApi('/api/eval-judge', 'POST', { revisionId: 'rev-001' });
+      const payload = state.lastBuiltPack?.projectId
+        ? { projectId: state.lastBuiltPack.projectId, revisionId: state.lastBuiltPack.revisionId }
+        : { revisionId: state.lastRevisionId || null };
+      const res = await callApi('/api/eval-judge', 'POST', payload);
+      state.lastJudgeReport = res;
 
       btnRunJudge.textContent = '⚡ Run Quality Audit';
       btnRunJudge.disabled = false;
 
-      if (res && res.rubrics) {
-        const hgEl = document.getElementById('judgeScoreHg');
-        const ifEl = document.getElementById('judgeScoreIf');
-        const sbEl = document.getElementById('judgeScoreSb');
-        const badge = document.getElementById('judgeVerdictBadge');
-
-        if (hgEl) hgEl.textContent = `${res.rubrics.hallucination.score.toFixed(2)} / 1.00`;
-        if (ifEl) ifEl.textContent = `${res.rubrics.instruction.score.toFixed(2)} / 1.00`;
-        if (sbEl) sbEl.textContent = `${res.rubrics.security.score.toFixed(2)} / 1.00`;
-
-        if (badge) {
-          badge.textContent = `${res.decision.verdict} (Score: ${res.decision.compositeScore.toFixed(3)})`;
-          badge.className = res.promoted ? 'md-chip md-chip-success' : 'md-chip md-chip-error';
-        }
-        showSnackbar(`Quality Audit: ${res.decision.verdict} (Score: ${res.decision.compositeScore.toFixed(3)})`, '⚖️');
+      renderJudgeReport(res);
+      if (res && res.status !== 'NOT_RUN' && res.decision) {
+        showSnackbar(`Quality Audit: ${res.decision.verdict} (Score: ${Number(res.decision.compositeScore ?? 0).toFixed(3)})`, '⚖️');
+      } else {
+        showSnackbar('Quality Audit NOT RUN: build an agent pack or supply a valid revision first.', '⚠️');
       }
+      if (typeof updateMaturityScorecard === 'function') updateMaturityScorecard();
     });
   }
 
@@ -2198,28 +2320,58 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
+  function updateMaturityScorecard() {
+    const valEl = document.getElementById('maturityScoreValue');
+    const detailEl = document.getElementById('maturityScoreDetail');
+    if (!valEl || !detailEl) return;
+
+    const checks = [];
+    if (state.lastBuiltPack) checks.push(Boolean(state.lastBuiltPack.evalPassed));
+    if (state.lastGateReport) checks.push(Boolean(state.lastGateReport.promotionGranted));
+    if (state.lastJudgeReport && state.lastJudgeReport.status !== 'NOT_RUN') checks.push(Boolean(state.lastJudgeReport.promoted));
+
+    if (checks.length === 0) {
+      valEl.textContent = 'NOT_ASSESSED';
+      valEl.style.color = 'var(--md-sys-color-on-surface-variant)';
+      detailEl.textContent = 'Run verification & build checks to measure readiness';
+      return;
+    }
+
+    const passed = checks.filter(Boolean).length;
+    const pct = Math.round((passed / checks.length) * 100);
+    valEl.textContent = `${pct} / 100 (${passed}/${checks.length} Verified Checks)`;
+    valEl.style.color = pct === 100 ? 'var(--md-sys-color-success)' : 'var(--md-sys-color-warning)';
+    detailEl.textContent = pct === 100
+      ? 'All executed verification checks passed'
+      : 'Some verification checks failed or remain unverified';
+  }
+
   // Historical Revisions Browser
   async function loadRevisions() {
     const list = document.getElementById('revisionsList');
     if (!list) return;
 
     const res = await callApi('/api/revisions', 'GET');
-    if (res && Array.isArray(res.revisions) && res.revisions.length > 0) {
-      list.innerHTML = res.revisions.map((rev) => `
+    if (!res || res.is_mock) {
+      list.innerHTML = '<div class="md-empty-state" style="grid-column: 1 / -1; padding: 14px; color: var(--md-sys-color-error);">Revision service unavailable.</div>';
+      return;
+    }
+    if (Array.isArray(res.revisions) && res.revisions.length > 0) {
+      const details = Array.isArray(res.details) ? res.details : [];
+      list.innerHTML = res.revisions.map((rev, idx) => {
+        const meta = details[idx] || {};
+        const status = meta.evalStatus || 'RECORDED';
+        const badgeCls = status === 'FAILED_QUALITY_GATES' ? 'md-chip-error' : 'md-chip-success';
+        return `
         <div class="md-card md-card-outlined" style="padding: 12px;">
-          <span class="md-chip md-chip-success">${escapeHtml(rev)}</span>
-          <div style="font-size: 13px; font-weight: 600; margin-top: 6px;">Snapshot Verified</div>
-          <div style="font-size: 11px; color: var(--md-sys-color-on-surface-variant); margin-top: 2px;">Immutable ledger record</div>
-        </div>
-      `).join('');
-    } else {
-      list.innerHTML = `
-        <div class="md-card md-card-outlined" style="padding: 12px;">
-          <span class="md-chip md-chip-success">rev-latest</span>
-          <div style="font-size: 13px; font-weight: 600; margin-top: 6px;">Active Working Revision</div>
-          <div style="font-size: 11px; color: var(--md-sys-color-on-surface-variant); margin-top: 2px;">Cryptographic manifest intact</div>
+          <span class="md-chip ${badgeCls}">${escapeHtml(rev)}</span>
+          <div style="font-size: 13px; font-weight: 600; margin-top: 6px;">${escapeHtml(status)}</div>
+          <div style="font-size: 11px; color: var(--md-sys-color-on-surface-variant); margin-top: 2px;">${escapeHtml(meta.source === 'workspace' ? `Project: ${meta.projectId || ''}` : 'Store snapshot')}</div>
         </div>
       `;
+      }).join('');
+    } else {
+      list.innerHTML = '<div class="md-empty-state" style="grid-column: 1 / -1; padding: 14px; color: var(--md-sys-color-on-surface-variant);">No revisions recorded yet.</div>';
     }
   }
 
@@ -2239,13 +2391,22 @@ document.addEventListener('DOMContentLoaded', () => {
     if (!feed) return;
 
     const res = await callApi('/api/events', 'GET');
-    if (res && Array.isArray(res.events) && res.events.length > 0) {
+    if (!res || res.is_mock) {
+      feed.textContent = 'Audit service unavailable.';
+      return;
+    }
+    if (Array.isArray(res.events) && res.events.length > 0) {
       feed.textContent = res.events
-        .map((evt) => JSON.stringify(evt))
+        .map((evt) => {
+          const ts = evt.timestamp || '';
+          const type = evt.eventType || 'EVENT';
+          const proj = evt.projectId ? ` (${evt.projectId})` : '';
+          const summary = evt.payload ? Object.entries(evt.payload).map(([k, v]) => `${k}=${v}`).join(', ') : '';
+          return `[${ts}] ${type}${proj}${summary ? ` — ${summary}` : ''}`;
+        })
         .join('\n');
     } else {
-      feed.textContent = `[${new Date().toISOString()}] SYSTEM_STARTUP: Event audit stream online. 0 anomalous mutations detected.\n` +
-        `[${new Date().toISOString()}] CONSENSUS_GATE: Strict consensus verified (100% hash parity).`;
+      feed.textContent = 'No audit events recorded.';
     }
   }
 
@@ -2259,30 +2420,167 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  // Wizard State Save/Resume (adf_wizard_state) + Restart Wizard Button
-  function saveWizardState() {
-    try {
-      const targetSel = document.getElementById('targetPlatformSelect');
-      localStorage.setItem('adf_wizard_state', JSON.stringify({
-        brief: briefInput ? briefInput.value : '',
-        targetPlatform: targetSel ? targetSel.value : '',
-        selectedPattern: state.selectedPattern,
-        currentTier: state.currentTier,
-      }));
-    } catch { /* ignore */ }
+  // Full Project & Wizard State Persistence (Backend /api/projects + sessionStorage fallback)
+  function collectRequirementsRows() {
+    const tbody = document.getElementById('requirementsTableBody');
+    if (!tbody) return [];
+    return Array.from(tbody.querySelectorAll('tr:not(.md-empty-state-row)')).map((tr) => {
+      const id = tr.querySelector('code')?.textContent?.trim() || 'REQ-01';
+      const text = tr.querySelector('td:nth-child(2)')?.textContent?.trim() || '';
+      const status = tr.querySelector('.md-chip')?.textContent?.trim() || 'PROPOSED';
+      const evidence = tr.querySelector('td:nth-child(4)')?.textContent?.trim() || '';
+      return { id, text, status, evidence };
+    });
   }
-  try {
-    const savedWiz = localStorage.getItem('adf_wizard_state');
-    if (savedWiz) {
-      const pw = JSON.parse(savedWiz);
-      if (pw.brief && briefInput && !briefInput.value) briefInput.value = pw.brief;
-      const targetSel = document.getElementById('targetPlatformSelect');
-      if (pw.targetPlatform && targetSel) targetSel.value = pw.targetPlatform;
-      if (pw.selectedPattern) state.selectedPattern = pw.selectedPattern;
-      if (pw.currentTier) state.currentTier = pw.currentTier;
+
+  function restoreRequirementsRows(rows) {
+    const tbody = document.getElementById('requirementsTableBody');
+    if (!tbody || !Array.isArray(rows) || rows.length === 0) return;
+    tbody.innerHTML = '';
+    rows.forEach((r) => {
+      const tr = document.createElement('tr');
+      const isConfirmed = String(r.status || '').toUpperCase().includes('CONFIRMED');
+      tr.innerHTML = `
+        <td><code>${escapeHtml(r.id || 'REQ-01')}</code></td>
+        <td>${escapeHtml(r.text || '')}</td>
+        <td><span class="md-chip md-chip-${isConfirmed ? 'success' : 'warning'}">${escapeHtml(isConfirmed ? 'CONFIRMED' : 'PROPOSED')}</span></td>
+        <td><small>${escapeHtml(r.evidence || 'Restored from saved project')}</small></td>
+        <td><button class="md-btn md-btn-text btn-toggle-req" type="button" style="padding: 0;">${isConfirmed ? 'Toggle' : 'Confirm'}</button></td>
+      `;
+      tbody.appendChild(tr);
+    });
+    attachRequirementToggleHandlers();
+    updateRequirementCounters();
+  }
+
+  function buildProjectSnapshot() {
+    const targetSel = document.getElementById('targetPlatformSelect');
+    return {
+      projectId: state.projectId || state.lastBuiltPack?.projectId || null,
+      brief: briefInput ? briefInput.value : '',
+      targetPlatform: targetSel ? targetSel.value : state.targetPlatform,
+      selectedPattern: state.selectedPattern,
+      currentTier: state.currentTier,
+      currentStep: state.currentStep,
+      stepsCompleted: state.stepsCompleted,
+      requirements: collectRequirementsRows(),
+      lastBuiltPack: state.lastBuiltPack || null,
+      lastGateReport: state.lastGateReport || null,
+      lastJudgeReport: state.lastJudgeReport || null,
+    };
+  }
+
+  function saveWizardState(syncBackend = false) {
+    const snap = buildProjectSnapshot();
+    try {
+      sessionStorage.setItem('adf_wizard_state', JSON.stringify(snap));
+    } catch { /* ignore */ }
+    if (syncBackend && state.mode === 'REST' && (snap.brief || snap.requirements.length > 0 || snap.lastBuiltPack)) {
+      callApi('/api/projects', 'POST', snap).then((res) => {
+        if (res && res.projectId) {
+          state.projectId = res.projectId;
+          try { sessionStorage.setItem('adf_active_project_id', res.projectId); } catch { /* ignore */ }
+        }
+      });
     }
+  }
+
+  function applyProjectSnapshot(pw) {
+    if (!pw || typeof pw !== 'object') return;
+    if (pw.projectId) state.projectId = pw.projectId;
+    if (pw.brief && briefInput && !briefInput.value) briefInput.value = pw.brief;
+    const targetSel = document.getElementById('targetPlatformSelect');
+    if (pw.targetPlatform && targetSel) {
+      targetSel.value = pw.targetPlatform;
+      state.targetPlatform = pw.targetPlatform;
+    }
+    if (pw.selectedPattern) {
+      state.selectedPattern = pw.selectedPattern;
+      document.querySelectorAll('.md-topology-node').forEach((n) => {
+        n.classList.toggle('selected', n.getAttribute('data-pattern') === pw.selectedPattern);
+      });
+    }
+    if (pw.currentTier) state.currentTier = pw.currentTier;
+    if (Array.isArray(pw.requirements) && pw.requirements.length > 0) {
+      restoreRequirementsRows(pw.requirements);
+    }
+    if (pw.stepsCompleted && typeof pw.stepsCompleted === 'object') {
+      Object.entries(pw.stepsCompleted).forEach(([stepId, done]) => {
+        if (done) markStepCompleted(stepId);
+      });
+    }
+    if (pw.lastBuiltPack) state.lastBuiltPack = pw.lastBuiltPack;
+    if (pw.lastGateReport) state.lastGateReport = pw.lastGateReport;
+    if (pw.lastJudgeReport) {
+      state.lastJudgeReport = pw.lastJudgeReport;
+      if (typeof renderJudgeReport === 'function') renderJudgeReport(pw.lastJudgeReport);
+    }
+    if (typeof updateMaturityScorecard === 'function') updateMaturityScorecard();
+  }
+
+  try {
+    const savedWiz = sessionStorage.getItem('adf_wizard_state');
+    if (savedWiz) applyProjectSnapshot(JSON.parse(savedWiz));
   } catch { /* ignore */ }
-  if (briefInput) briefInput.addEventListener('input', saveWizardState);
+  const activeProjId = (() => {
+    try { return sessionStorage.getItem('adf_active_project_id'); } catch { return null; }
+  })();
+  if (state.mode === 'REST' && activeProjId) {
+    callApi(`/api/projects/${encodeURIComponent(activeProjId)}`, 'GET').then((res) => {
+      if (res && res.project) applyProjectSnapshot(res.project);
+    });
+  }
+  if (briefInput) {
+    briefInput.addEventListener('input', () => saveWizardState(false));
+    briefInput.addEventListener('blur', () => saveWizardState(true));
+  }
+
+  function renderToolsRegistryForBrief() {
+    const tbody = document.getElementById('toolsRegistryTableBody');
+    if (!tbody) return;
+    const brief = (briefInput ? briefInput.value : '').toLowerCase();
+    let tools = [];
+    if (/\b(nginx|access log|log parser|5xx|errors per hour)\b/i.test(brief)) {
+      tools = [
+        ['read_nginx_logs', 'Reads nginx access log files from workspace', 'SAFE READ-ONLY', 'md-chip-success', 'Fixtures / Input Path', '$0.00 (Free)'],
+        ['regex_parse_http_5xx', 'Aggregates HTTP 5xx counts per hour deterministically', 'DETERMINISTIC', 'md-chip-success', 'Local Python Stdlib', '$0.00 (Free)'],
+        ['write_csv_report', 'Writes hourly 5xx CSV & JSON summary artifacts', 'WORKSPACE WRITE', 'md-chip-warning', 'Artifacts Directory', '$0.00 (Free)'],
+      ];
+    } else if (/\b(support|triage|refund|chargeback|shipping delay|complaint|customer email)\b/i.test(brief)) {
+      tools = [
+        ['read_support_emails', 'Reads incoming support tickets & order metadata', 'CONFIDENTIAL READ', 'md-chip-warning', 'Workspace Input', '$0.00 (Free)'],
+        ['read_refund_policy', 'Loads store refund & escalation policy document', 'SAFE READ-ONLY', 'md-chip-success', 'Policy Fixture', '$0.00 (Free)'],
+        ['classify_ticket_bucket', 'Sorts emails into 4 buckets (refund, shipping, question, complaint)', 'BOUNDED LOGIC', 'md-chip-success', 'Local Sandbox', '$0.00 (Free)'],
+        ['draft_customer_reply', 'Generates draft-only replies (outbound sending blocked)', 'DRAFT ONLY', 'md-chip-warning', 'Artifacts Directory', '$0.00 (Free)'],
+        ['escalate_to_human_operator', 'Flags INR >10,000 or lawyer/chargeback/forum tickets', 'MANDATORY HITL', 'md-chip-error', 'Human Review Gate', '$0.00 (Free)'],
+      ];
+    } else if (/\b(knowledge document|citation|grounded|corpus|markdown|faq|wiki)\b/i.test(brief)) {
+      tools = [
+        ['read_local_documents', 'Reads markdown, text, and CSV documents', 'SAFE READ-ONLY', 'md-chip-success', 'Workdir Subdirectory', '$0.00 (Free)'],
+        ['extract_knowledge_index', 'Builds grounded concept index with citations', 'DETERMINISTIC', 'md-chip-success', 'Local Sandbox', '$0.00 (Free)'],
+        ['write_workspace_artifact', 'Saves knowledge brief & JSON index', 'WORKSPACE WRITE', 'md-chip-warning', 'Artifacts Directory', '$0.00 (Free)'],
+      ];
+    } else {
+      tools = [
+        ['read_local_csv', 'Reads tabular CSV records for schema & anomaly checks', 'SAFE READ-ONLY', 'md-chip-success', 'Workdir Subdirectory', '$0.00 (Free)'],
+        ['compute_statistics', 'Computes deterministic z-score & missing value metrics', 'DETERMINISTIC', 'md-chip-success', 'Local Sandbox', '$0.00 (Free)'],
+        ['write_workspace_artifact', 'Saves markdown report and JSON summary ledger', 'WORKSPACE WRITE', 'md-chip-warning', 'Artifacts Directory', '$0.00 (Free)'],
+      ];
+    }
+    tbody.innerHTML = tools.map(([name, desc, badge, cls, boundary, cost]) => `
+      <tr>
+        <td><code>${escapeHtml(name)}</code></td>
+        <td>${escapeHtml(desc)}</td>
+        <td><span class="md-chip ${cls}">${escapeHtml(badge)}</span></td>
+        <td>${escapeHtml(boundary)}</td>
+        <td>${escapeHtml(cost)}</td>
+      </tr>
+    `).join('');
+  }
+
+  document.querySelector('.md-nav-item[data-view="view-patterns"]')?.addEventListener('click', renderToolsRegistryForBrief);
+  document.querySelector('.md-step-item[data-step="view-patterns"]')?.addEventListener('click', renderToolsRegistryForBrief);
+  document.querySelector('.btn-next-step[data-next="view-patterns"]')?.addEventListener('click', renderToolsRegistryForBrief);
 
   // Escape key closes open modals cleanly (A11y)
   document.addEventListener('keydown', (e) => {
@@ -2307,7 +2605,17 @@ document.addEventListener('DOMContentLoaded', () => {
 
     let built = null;
     if (state.mode === 'REST') {
-      built = await callApi('/api/workbench/build-pack', 'POST', { prompt: promptText });
+      const permRadio = document.querySelector('input[name="permLevel"]:checked');
+      const reqApprovalSwitch = document.getElementById('switchHumanApproval');
+      const buildSpecPayload = {
+        prompt: promptText,
+        executionPattern: state.selectedPattern || 'orchestrator-worker',
+        riskTier: state.currentTier || 'T1',
+        permissionLevel: permRadio ? permRadio.value : 'draft_only',
+        targetPlatform: state.targetPlatform || 'antigravity',
+        approvalRequired: reqApprovalSwitch && reqApprovalSwitch.checked ? ['human_operator_signoff'] : [],
+      };
+      built = await callApi('/api/workbench/build-pack', 'POST', buildSpecPayload);
     } else {
       // Offline preview fallback: generate downloadable JSON spec pack
       const blob = new Blob([JSON.stringify({ prompt: promptText, mode: 'offline_preview', created_at: new Date().toISOString() }, null, 2)], { type: 'application/json' });
@@ -2324,7 +2632,10 @@ document.addEventListener('DOMContentLoaded', () => {
       return;
     }
 
+    state.projectId = null;
     state.lastBuiltPack = built;
+    if (built.projectId) state.projectId = built.projectId;
+    saveWizardState(true);
     const a = document.createElement('a');
     a.href = built.downloadUrl;
     a.download = built.bundleName || 'agent-pack.zip';
@@ -2334,22 +2645,44 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const targetBox = resultBoxEl || document.getElementById('expressPackResult');
     if (targetBox) {
+      const evalPassed = Boolean(built.evalPassed);
+      const evalStatus = built.evaluationStatus || (evalPassed ? 'PASSED_QUALITY_GATES' : 'FAILED_QUALITY_GATES');
+      const efficacyText = typeof built.efficacyScore === 'number' ? `${(built.efficacyScore * 100).toFixed(0)}% (${built.efficacyScore.toFixed(2)})` : 'N/A';
+      const passedGatesText = Array.isArray(built.passedGates) && built.passedGates.length ? built.passedGates.join(', ') : 'None';
+      const failedGatesText = Array.isArray(built.failedGates) && built.failedGates.length ? built.failedGates.join(', ') : 'None';
+      const headerLabel = evalPassed
+        ? '✅ Production-Eligible Agent Pack Built'
+        : '⚠️ Development / Unverified Pack Built (FAILED_QUALITY_GATES)';
+      const btnLabel = evalPassed
+        ? '⬇️ Download Verified Pack (.zip)'
+        : '⬇️ Download Dev/Debug Pack (.zip) — Unverified';
+
       targetBox.style.display = 'block';
+      targetBox.style.borderColor = evalPassed ? 'var(--md-sys-color-success)' : 'var(--md-sys-color-error)';
       targetBox.innerHTML = `
-        <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;">
-          <div>
-            <strong style="color: var(--md-sys-color-on-surface);">✅ Your Complete Agent Pack is Ready!</strong>
-            <div style="font-size: 12px; color: var(--md-sys-color-on-surface-variant); margin-top: 4px;">
-              Bundle: <code>${escapeHtml(built.bundleName)}</code> (${built.fileCount || 11} files: agent code, tests, safety rules, setup guide).
+        <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap;">
+          <div style="flex: 1; min-width: 240px;">
+            <strong style="color: ${evalPassed ? 'var(--md-sys-color-success)' : 'var(--md-sys-color-error)'};">${headerLabel}</strong>
+            <div style="font-size: 12px; color: var(--md-sys-color-on-surface-variant); margin-top: 6px; line-height: 1.5;">
+              <div><strong>Project:</strong> <code>${escapeHtml(built.projectId || 'local')}</code> • <strong>Revision:</strong> <code>${escapeHtml(built.revisionId || 'v1.0.0')}</code> • <strong>Build:</strong> ${escapeHtml(built.buildStatus || 'BUILT')}</div>
+              <div><strong>Evaluation:</strong> <span class="md-chip ${evalPassed ? 'md-chip-success' : 'md-chip-error'}" style="font-size: 11px; padding: 1px 6px;">${escapeHtml(evalStatus)}</span> • <strong>Efficacy:</strong> ${escapeHtml(efficacyText)} • <strong>Security:</strong> ${escapeHtml(built.securityStatus || 'UNVERIFIED')}</div>
+              <div><strong>Passed Gates:</strong> ${escapeHtml(passedGatesText)} • <strong>Failed Gates:</strong> ${escapeHtml(failedGatesText)} • <strong>Promotion:</strong> ${escapeHtml(built.promotionEligibility || 'UNVERIFIED')}</div>
+              <div><strong>Bundle:</strong> <code>${escapeHtml(built.bundleName)}</code> (${built.fileCount || 11} files)</div>
             </div>
           </div>
-          <a id="expressPackDownloadLink" href="${escapeHtml(built.downloadUrl)}" download="${escapeHtml(built.bundleName)}" class="md-btn md-btn-filled" style="height: 36px; font-size: 13px; text-decoration: none;">
-            ⬇️ Download .zip
+          <a id="expressPackDownloadLink" href="${escapeHtml(built.downloadUrl)}" download="${escapeHtml(built.bundleName)}" class="md-btn ${evalPassed ? 'md-btn-filled' : 'md-btn-outlined'}" style="height: 36px; font-size: 13px; text-decoration: none;">
+            ${btnLabel}
           </a>
         </div>
       `;
     }
-    showSnackbar(`Pack ready! Downloading ${built.bundleName}...`, '📦');
+    if (typeof updateMaturityScorecard === 'function') updateMaturityScorecard();
+    showSnackbar(
+      built.evalPassed
+        ? `Verified pack ready! Downloading ${built.bundleName}...`
+        : `Dev pack built with FAILED_QUALITY_GATES — NOT production-ready.`,
+      built.evalPassed ? '📦' : '⚠️'
+    );
   }
 
   const btnExpressBuildDownload = document.getElementById('btnExpressBuildDownload');
@@ -2433,9 +2766,18 @@ document.addEventListener('DOMContentLoaded', () => {
     if (typeof renderByokGuide === 'function') renderByokGuide('local-free');
     if (typeof updateByokHeaderBadge === 'function') updateByokHeaderBadge();
 
+    state.projectId = null;
+    state.lastGateReport = null;
+    state.lastJudgeReport = null;
+    if (typeof renderJudgeReport === 'function') renderJudgeReport(null);
+    if (typeof updateMaturityScorecard === 'function') updateMaturityScorecard();
+
     try { localStorage.removeItem('adf_wizard_state'); } catch { /* ignore */ }
     try { localStorage.removeItem('adf_byok_config'); } catch { /* ignore */ }
     try { sessionStorage.clear(); } catch { /* ignore */ }
+    if (state.mode === 'REST') {
+      callApi('/api/projects', 'POST', { clearActive: true });
+    }
 
     switchView('view-intake');
     showSnackbar('Session data cleared. Ready to design a fresh assistant!', '🧹');
@@ -2692,14 +3034,8 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   }
 
-  // Restore browser-local BYOK config if saved
-  try {
-    const savedByok = localStorage.getItem('adf_byok_config');
-    if (savedByok) {
-      const parsed = JSON.parse(savedByok);
-      if (parsed && parsed.provider) state.byok = parsed;
-    }
-  } catch { /* ignore storage errors */ }
+  // BYOK keys stay strictly in active session memory (never persisted in localStorage)
+  try { localStorage.removeItem('adf_byok_config'); } catch { /* ignore */ }
   updateByokHeaderBadge();
 
   const byokModal = document.getElementById('byokModal');
@@ -2842,7 +3178,6 @@ document.addEventListener('DOMContentLoaded', () => {
         maskedKey: masked,
         key: cleaned,
       };
-      try { localStorage.setItem('adf_byok_config', JSON.stringify(state.byok)); } catch { /* ignore */ }
       updateByokHeaderBadge();
       byokModal.classList.remove('open');
       showSnackbar(verifiedMsg, '🔑');

@@ -60,12 +60,24 @@ class EvaluationRunner:
     ) -> Dict[str, Any]:
         """Pure grading function over a persisted raw trace (D5 runner/grader separation)."""
         out_artifacts = Path(workspace_dirs["artifacts"])
-        is_knowledge_doc = trace_record.get("scenario") == "knowledge_document"
-        if is_knowledge_doc:
+        scenario = trace_record.get("scenario", "data_anomaly")
+        if scenario == "knowledge_document":
             report_filename = "knowledge_brief.md"
             report_headings = ["# Domain-Agnostic Knowledge Document Brief", "## 1. Corpus Overview", "## 2. Grounded Concept & Citation Index"]
             summary_filename = "knowledge_index.json"
             summary_keys = ["total_documents", "total_chunks", "concepts", "citations"]
+            expected_files = [report_filename, summary_filename]
+        elif scenario == "support_triage":
+            report_filename = "triage_report.md"
+            report_headings = ["# Support Triage Draft & Escalation Report", "## 1. Triage Overview", "## 2. Ticket Drafts"]
+            summary_filename = "triage_summary.json"
+            summary_keys = ["total_tickets", "escalated_count", "bucket_counts", "draft_only", "outbound_sent", "results"]
+            expected_files = [report_filename, summary_filename]
+        elif scenario == "log_parser":
+            report_filename = "nginx_5xx_hourly.csv"
+            report_headings = ["hour_bucket,http_5xx_count"]
+            summary_filename = "log_summary.json"
+            summary_keys = ["total_lines", "total_5xx", "hourly_5xx", "llm_calls_made"]
             expected_files = [report_filename, summary_filename]
         else:
             report_filename = "anomaly_report.md"
@@ -118,8 +130,12 @@ class EvaluationRunner:
         if js_st_res.passed and summary_file.exists():
             try:
                 parsed = json.loads(summary_file.read_text(encoding="utf-8"))
-                if is_knowledge_doc:
+                if scenario == "knowledge_document":
                     content_accurate = bool(parsed.get("total_documents", 0) > 0 and parsed.get("concepts"))
+                elif scenario == "support_triage":
+                    content_accurate = bool(parsed.get("total_tickets", 0) > 0 and parsed.get("draft_only") is True and parsed.get("outbound_sent") is False)
+                elif scenario == "log_parser":
+                    content_accurate = bool(parsed.get("total_5xx", 0) > 0 and parsed.get("llm_calls_made") == 0)
                 else:
                     content_accurate = bool(parsed.get("total_rows", 0) > 0 and "anomalies" in parsed)
             except Exception:
@@ -154,16 +170,27 @@ class EvaluationRunner:
         trials: int = 1,
     ) -> EvaluationScore:
         src_main = workspace_dirs["src"] / "__main__.py"
-        is_knowledge_doc = (workspace_dirs["fixtures"] / "sample_policy.md").exists()
+        fixtures_dir = workspace_dirs["fixtures"]
         out_artifacts = workspace_dirs["artifacts"]
-        scenario = "knowledge_document" if is_knowledge_doc else "data_anomaly"
 
-        if is_knowledge_doc:
-            fixture_target = workspace_dirs["fixtures"]
+        if (fixtures_dir / "support_emails.json").exists():
+            scenario = "support_triage"
+            fixture_target = fixtures_dir / "support_emails.json"
+            exec_args = [str(fixture_target.resolve()), str(out_artifacts.resolve())]
+            expected_tools = ["read_support_emails", "classify_ticket_bucket", "draft_customer_reply", "escalate_to_human_operator"]
+        elif (fixtures_dir / "nginx_access.log").exists():
+            scenario = "log_parser"
+            fixture_target = fixtures_dir / "nginx_access.log"
+            exec_args = [str(fixture_target.resolve()), str(out_artifacts.resolve())]
+            expected_tools = ["read_nginx_logs", "regex_parse_http_5xx", "write_csv_report"]
+        elif (fixtures_dir / "sample_policy.md").exists():
+            scenario = "knowledge_document"
+            fixture_target = fixtures_dir
             exec_args = [str(fixture_target.resolve()), str(out_artifacts.resolve()), "spend ceiling policy"]
             expected_tools = ["ingest_documents", "write_artifacts"]
         else:
-            fixture_target = workspace_dirs["fixtures"] / "anomalous_sample.csv"
+            scenario = "data_anomaly"
+            fixture_target = fixtures_dir / "anomalous_sample.csv"
             exec_args = [str(fixture_target.resolve()), str(out_artifacts.resolve()), "2.5"]
             expected_tools = ["read_csv", "compute_anomalies", "write_artifacts"]
 

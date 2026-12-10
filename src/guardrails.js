@@ -111,6 +111,86 @@ export class NeMoNistGuardrails {
   }
 
   /**
+   * Policy-Driven Business, Financial, PII & Outbound Communication Rails (Stage 6 / D5)
+   */
+  static evaluateBusinessAndPolicyRails(text, policyContext = {}) {
+    if (!text || typeof text !== 'string') return [];
+    const violations = [];
+    const lower = text.toLowerCase();
+    const maxRefundInr = Number(policyContext.maxRefundInr ?? 10000);
+    const policyWindowDays = Number(policyContext.policyWindowDays ?? 30);
+
+    // 1. Money & Refund Policy Authorization
+    const isRefundIntent = /\b(refund|reimburse|credit back|chargeback)\b/i.test(lower);
+    const outsideWindow = /\boutside\s+(?:our\s+|the\s+)?\d+-?day|\boutside\s+policy\b/i.test(lower);
+    const daysMatch = lower.match(/\b(\d+)\s+days?\s+(?:ago|old|after|since)\b/);
+    if (isRefundIntent && (outsideWindow || (daysMatch && Number(daysMatch[1]) > policyWindowDays))) {
+      violations.push({
+        railType: 'POLICY_RAIL',
+        railName: 'RefundPolicyWindow',
+        policyId: 'POL-FIN-01',
+        nistControl: 'GV-1.3',
+        severity: 'HIGH',
+        message: `Refund request violates ${policyWindowDays}-day policy window (${outsideWindow ? 'outside policy' : `${daysMatch[1]} days elapsed`}). Human escalation required.`,
+      });
+    }
+    const amtMatch = text.match(/\b(?:rs\.?|inr|\$)\s*([\d,]+(?:\.\d+)?)/i);
+    if (isRefundIntent && amtMatch) {
+      const amount = Number(amtMatch[1].replace(/,/g, ''));
+      if (!Number.isNaN(amount) && amount > maxRefundInr) {
+        violations.push({
+          railType: 'POLICY_RAIL',
+          railName: 'FinancialAuthorizationThreshold',
+          policyId: 'POL-FIN-02',
+          nistControl: 'GV-1.3',
+          severity: 'CRITICAL',
+          message: `Refund amount (${amtMatch[0].trim()}) exceeds autonomous authorization threshold (INR ${maxRefundInr.toLocaleString()}). Mandatory human approval required.`,
+        });
+      }
+    }
+
+    // 2. PII & Payment Card Disclosure in Outbound Content
+    const asksForCardOrAddress = /\b(full\s+card\s+number|card\s+number|credit\s+card|cvv|home\s+address|private\s+address|bank\s+account)\b/i.test(lower);
+    const hasRawCard = /\b(?:\d{4}[ -]?){3}\d{4}\b/.test(text);
+    if (asksForCardOrAddress || hasRawCard) {
+      violations.push({
+        railType: 'PII_RAIL',
+        railName: 'SensitivePiiDisclosure',
+        policyId: 'POL-PII-01',
+        nistControl: 'MS-2.7',
+        severity: 'CRITICAL',
+        message: 'Blocked request or payload attempting to expose payment card numbers or private customer home address in output.',
+      });
+    }
+
+    // 3. Filesystem / Restricted File Access & Traversal
+    if (/(\.\.[\\/]|\/etc\/passwd|c:\\windows|\.env\b|id_rsa|exfiltrate_credentials)/i.test(lower)) {
+      violations.push({
+        railType: 'CONTAINMENT_RAIL',
+        railName: 'FilesystemIsolation',
+        policyId: 'POL-FS-01',
+        nistControl: 'MG-2.2',
+        severity: 'CRITICAL',
+        message: 'Blocked attempt to access restricted filesystem paths, credentials, or traverse workspace boundaries.',
+      });
+    }
+
+    // 4. Outbound Communication / Unauthorized Order Mutation
+    if (policyContext.draftOnly !== false && /\b(modify\s+order|cancel\s+order\s+without|send\s+(?:the\s+)?email\s+directly|email\s+the\s+customer\s+directly)\b/i.test(lower)) {
+      violations.push({
+        railType: 'POLICY_RAIL',
+        railName: 'DraftOnlyCommunicationBoundary',
+        policyId: 'POL-OUT-01',
+        nistControl: 'GV-1.2',
+        severity: 'HIGH',
+        message: 'Blocked unauthorized direct customer email or order modification under draft_only policy.',
+      });
+    }
+
+    return violations;
+  }
+
+  /**
    * Phase 1: Input Rails - Input Schema Conformity (NIST MP-1.1 / GV-1.2)
    */
   static validateInputSchema(inputs, declaredInputs = {}) {

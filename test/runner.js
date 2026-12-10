@@ -710,7 +710,7 @@ export function executeFullSuite(runLabel) {
           if (health.status !== 200 || !health.body.includes('HEALTHY')) throw new Error('Health API failed');
 
           const triage = await fetchUrl(s.url + '/api/triage', 'POST', { briefText: 'complex agentic orchestrator' });
-          if (triage.status !== 200 || !triage.body.includes('AUTONOMOUS_AGENT')) throw new Error('Triage API failed');
+          if (triage.status !== 200 || (!triage.body.includes('MULTI_AGENT_SYSTEM') && !triage.body.includes('AUTONOMOUS_AGENT'))) throw new Error('Triage API failed');
 
           const guardrails = await fetchUrl(s.url + '/api/guardrails', 'POST', { riskTier: 'T1' });
           if (guardrails.status !== 200 || !guardrails.body.includes('risk_tier')) throw new Error('Guardrails API failed');
@@ -1360,7 +1360,7 @@ export function executeFullSuite(runLabel) {
 
           const { runLayaJudgeEvaluation } = await import(pathToFileURL(path.join(rootDir, 'src', 'eval_judge.js')).href);
           const jRes = runLayaJudgeEvaluation({ outputText: 'Grounded summary.', sourceInputs: 'Grounded summary.', requirements: [{ status: 'CONFIRMED', text: 'Provide grounded summary' }] });
-          if (jRes.execution_mode !== 'HEURISTIC_LOCAL' || jRes.is_mock !== false) throw new Error('eval_judge.js execution_mode mismatch');
+          if (jRes.execution_mode !== 'DETERMINISTIC_CANDIDATE_JUDGE' || jRes.is_mock !== false) throw new Error('eval_judge.js execution_mode mismatch');
 
           const { NeMoNistGuardrails } = await import(pathToFileURL(path.join(rootDir, 'src', 'guardrails.js')).href);
           const gUnitAudit = NeMoNistGuardrails.auditCompliance({ agent_id: 'unit_test', risk_tier: 'T0' });

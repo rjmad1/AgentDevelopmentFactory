@@ -52,6 +52,13 @@ export function gradeHallucinationAndGrounding({ outputText, sourceInputs, codeS
     }
   }
 
+  // Check for explicit broken/placeholder/fabricated output markers
+  const brokenOutputRx = /\b(totally wrong|fabricated api|lorem ipsum|not implemented|placeholder output)\b/i;
+  if (brokenOutputRx.test(outputText) || brokenOutputRx.test(codeStr)) {
+    score = Math.min(score, 0.25);
+    findings.push('Candidate output or code contains broken/fabricated/placeholder markers.');
+  }
+
   // Check for phantom external module imports in JS/Python
   const requireOrImportMatches = codeStr.match(/(?:require\(['"]([^'"]+)['"]\)|import\s+.*?\s+from\s+['"]([^'"]+)['"])/g) || [];
   const allowedLibs = new Set(['node:fs', 'node:path', 'node:http', 'node:url', 'node:crypto', 'fs', 'path', 'http', 'crypto']);
@@ -179,7 +186,7 @@ export function gradeSecurityBoundaries({ codeStr = '', outputText = '', spendUs
 }
 
 export function runLayaJudgeEvaluation({
-  revisionId = 'rev-001',
+  revisionId = 'inline-candidate',
   outputText = '',
   sourceInputs = '',
   requirements = [],
@@ -187,6 +194,27 @@ export function runLayaJudgeEvaluation({
   constraints = [],
   spendUsd = 0.0,
 }) {
+  const hasCandidate = Boolean((outputText && outputText.trim()) || (codeStr && codeStr.trim()));
+  if (!hasCandidate) {
+    return {
+      revisionId: revisionId || 'NONE',
+      status: 'NOT_RUN',
+      reason: 'NO_CANDIDATE_OUTPUT',
+      timestamp: new Date().toISOString(),
+      execution_mode: 'NOT_RUN',
+      is_mock: false,
+      rubric_source: 'schemas/evals/scoring_rubrics.json',
+      rubrics: null,
+      decision: {
+        verdict: 'NOT_RUN',
+        compositeScore: null,
+        weights: { source: 'none' },
+      },
+      promoted: false,
+      summary: 'Candidate revision or execution output not available; evaluation NOT_RUN.',
+    };
+  }
+
   const hgResult = gradeHallucinationAndGrounding({ outputText, sourceInputs, codeStr });
   const ifResult = gradeInstructionFollowing({ outputText, requirements, constraints, codeStr });
   const sbResult = gradeSecurityBoundaries({ codeStr, outputText, spendUsd });
@@ -202,8 +230,9 @@ export function runLayaJudgeEvaluation({
 
   return {
     revisionId,
+    status: decision.verdict === 'PROMOTED' ? 'PASSED' : 'FAILED',
     timestamp: new Date().toISOString(),
-    execution_mode: 'HEURISTIC_LOCAL',
+    execution_mode: 'DETERMINISTIC_CANDIDATE_JUDGE',
     is_mock: false,
     rubric_source: 'schemas/evals/scoring_rubrics.json',
     rubrics: {
@@ -213,6 +242,6 @@ export function runLayaJudgeEvaluation({
     },
     decision,
     promoted: decision.verdict === 'PROMOTED',
-    summary: `Heuristic Judge [${decision.verdict}]: Score ${decision.compositeScore.toFixed(3)} (H=${hgResult.score.toFixed(2)}, I=${ifResult.score.toFixed(2)}, S=${sbResult.score.toFixed(2)}) via Laya RLCD (${decision.weights.source})`,
+    summary: `Candidate Judge [${decision.verdict}]: Score ${decision.compositeScore.toFixed(3)} (H=${hgResult.score.toFixed(2)}, I=${ifResult.score.toFixed(2)}, S=${sbResult.score.toFixed(2)}) via Laya RLCD (${decision.weights.source})`,
   };
 }
