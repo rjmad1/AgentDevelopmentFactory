@@ -623,6 +623,40 @@ zero_spend_ceiling_usd: 0.00`;
           if (fs.existsSync(revDir)) targetDir = revDir;
         }
 
+        if (targetDir && projId && revId) {
+          const validRevPrefix = `${projId}-v`;
+          const mPath = path.join(targetDir, 'manifest.json');
+          let matchesManifest = false;
+          if (fs.existsSync(mPath)) {
+            try {
+              const m = JSON.parse(fs.readFileSync(mPath, 'utf-8'));
+              if (revId === `${m.agent_id}@v${m.version || '1.0.0'}` || revId === m.revision_id) {
+                matchesManifest = true;
+              }
+            } catch {
+              // ignore
+            }
+          }
+          if (!revId.startsWith(validRevPrefix) && revId !== projId && !matchesManifest) {
+            sendJson(res, 200, {
+              revisionId: revId,
+              projectId: projId,
+              status: 'NOT_RUN',
+              reason: 'REVISION_MISMATCH',
+              timestamp: new Date().toISOString(),
+              execution_mode: 'NOT_RUN',
+              is_mock: false,
+              rubric_source: 'schemas/evals/scoring_rubrics.json',
+              rubrics: null,
+              compositeScore: null,
+              decision: { verdict: 'NOT_RUN', compositeScore: null, weights: { source: 'none' } },
+              promoted: false,
+              summary: `Revision '${revId}' does not match project '${projId}'; evaluation NOT_RUN.`,
+            });
+            return;
+          }
+        }
+
         let outputText = body.outputText ? String(body.outputText) : '';
         let codeStr = body.codeStr ? String(body.codeStr) : '';
         let loadedFixtures = '';
@@ -712,6 +746,29 @@ zero_spend_ceiling_usd: 0.00`;
               }
             } catch {
               // ignore corrupt report
+            }
+          }
+          // Brief-vs-Candidate alignment check (D2 / N16)
+          const agentYamlPath = path.join(targetDir, 'agent.yaml');
+          if (fs.existsSync(agentYamlPath)) {
+            const yamlText = fs.readFileSync(agentYamlPath, 'utf-8');
+            const purposeMatch = yamlText.match(/^purpose:\s*['"]?(.+?)['"]?$/m);
+            const purposeText = purposeMatch ? purposeMatch[1].trim() : '';
+            const meaningfulWords = purposeText.toLowerCase().match(/\b[a-z]{3,}\b/g) || [];
+            const stopWords = new Set(['the', 'and', 'for', 'with', 'from', 'that', 'this', 'our', 'your', 'into', 'agent', 'assistant', 'build', 'create']);
+            const domainKeywords = meaningfulWords.filter((w) => !stopWords.has(w));
+            const candidateText = `${codeStr} ${outputText}`.toLowerCase();
+            const matchedKeywords = domainKeywords.filter((kw) => candidateText.includes(kw));
+            const isDataTemplate = codeStr.includes('DataAnomalyAnalyzer');
+            const asksForData = /\b(csv|data|anomaly|outlier|metric|tabular|dataset|finance|ledger|transaction)\b/i.test(purposeText);
+            if (domainKeywords.length === 0 || (isDataTemplate && !asksForData && matchedKeywords.length < 2)) {
+              judgeReport.rubrics.instruction.score = 0.35;
+              judgeReport.rubrics.instruction.passed = false;
+              judgeReport.rubrics.instruction.findings.push('Generated candidate implementation does not align with declared brief purpose.');
+              judgeReport.decision.compositeScore = 0.45;
+              judgeReport.decision.verdict = 'REJECTED';
+              judgeReport.promoted = false;
+              judgeReport.status = 'FAILED';
             }
           }
         }
@@ -1127,7 +1184,27 @@ zero_spend_ceiling_usd: 0.00`;
       }
       const promptText = String(body.prompt || body.briefText || '').trim();
       if (!promptText || promptText.length < 8) {
-        sendJson(res, 400, { error: 'Please describe what you want your assistant to do (at least 8 characters).' });
+        sendJson(res, 400, { code: 'INVALID_BRIEF', error: 'INVALID_BRIEF: Please describe what you want your assistant to do (at least 8 characters).' });
+        return;
+      }
+      const meaningfulTokens = (promptText.toLowerCase().match(/\b[a-z]{3,}\b/g) || []).filter((w) => {
+        const vowels = (w.match(/[aeiouy]/g) || []).length;
+        return vowels >= 1 && !/[bcdfghjklmnpqrstvwxz]{5,}/.test(w) && vowels / w.length >= 0.2;
+      });
+      if (meaningfulTokens.length < 2) {
+        sendJson(res, 400, { code: 'INVALID_BRIEF', error: 'INVALID_BRIEF: Brief appears to lack meaningful task/domain words. Describe a real workflow, domain, or deliverable.' });
+        return;
+      }
+      const allowedPlatforms = new Set(['', 'antigravity', 'langgraph', 'autogen', 'crewai', 'hermes', 'local_process', 'openai_agents', 'semantic_kernel']);
+      const reqPlatform = String(body.targetPlatform || '').trim().toLowerCase();
+      if (!allowedPlatforms.has(reqPlatform)) {
+        sendJson(res, 400, { code: 'INVALID_TARGET_PLATFORM', error: `INVALID_TARGET_PLATFORM: Unsupported target platform '${body.targetPlatform}'.` });
+        return;
+      }
+      const allowedPerms = new Set(['', 'draft_only', 'read_only', 'workspace_write', 'supervised_action', 'full_autonomous']);
+      const reqPerm = String(body.permissionLevel || '').trim().toLowerCase();
+      if (!allowedPerms.has(reqPerm)) {
+        sendJson(res, 400, { code: 'INVALID_PERMISSION_LEVEL', error: `INVALID_PERMISSION_LEVEL: Unsupported permission level '${body.permissionLevel}'.` });
         return;
       }
       try {

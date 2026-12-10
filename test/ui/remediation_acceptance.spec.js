@@ -183,5 +183,38 @@ test.describe('ADF Comprehensive Remediation Acceptance Suite', () => {
     expect(jGates.promotionGranted).toBe(true);
     expect(jGates.riskTier).toBe('T2');
     expect(jGates.gates[1].evidenceRef).toBeTruthy();
+
+    // Run 5 (D2): Mismatched revisionId must return NOT_RUN / REVISION_MISMATCH
+    const mismatchJudge = await request.post('/api/eval-judge', {
+      data: { projectId: j1.projectId, revisionId: 'proj_ffffffffff-v9.9.9' },
+    });
+    const jMismatch = await mismatchJudge.json();
+    expect(jMismatch.status).toBe('NOT_RUN');
+    expect(jMismatch.reason).toBe('REVISION_MISMATCH');
+    expect(jMismatch.promoted).toBe(false);
+    expect(jMismatch.compositeScore).toBeNull();
+  });
+
+  test('N16: build-pack rejects gibberish brief, invalid targetPlatform, and invalid permissionLevel', async ({ request }) => {
+    const gibberishRes = await request.post('/api/workbench/build-pack', {
+      data: { prompt: 'asdfghjk qwerty zxcvbn' },
+    });
+    expect(gibberishRes.status()).toBe(400);
+    const jGibberish = await gibberishRes.json();
+    expect(jGibberish.code).toBe('INVALID_BRIEF');
+
+    const badPlatformRes = await request.post('/api/workbench/build-pack', {
+      data: { prompt: 'Build a customer support triage agent for email routing.', targetPlatform: 'nonexistent-sdk' },
+    });
+    expect(badPlatformRes.status()).toBe(400);
+    const jPlatform = await badPlatformRes.json();
+    expect(jPlatform.code).toBe('INVALID_TARGET_PLATFORM');
+
+    const badPermRes = await request.post('/api/workbench/build-pack', {
+      data: { prompt: 'Build a customer support triage agent for email routing.', permissionLevel: 'high_risk_auto' },
+    });
+    expect(badPermRes.status()).toBe(400);
+    const jPerm = await badPermRes.json();
+    expect(jPerm.code).toBe('INVALID_PERMISSION_LEVEL');
   });
 });

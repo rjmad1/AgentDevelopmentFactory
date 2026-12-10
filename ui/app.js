@@ -1935,7 +1935,11 @@ document.addEventListener('DOMContentLoaded', () => {
       : gates.filter((g) => g.status === 'PASS' || g.passed).length;
     const totalGates = res.totalGatesCount || gates.length || 9;
     state.lastGateReport = res;
-    if (res.riskTier) state.currentTier = res.riskTier;
+    if (res.riskTier) {
+      state.currentTier = res.riskTier;
+      const tierEl = document.getElementById('hitlAgentTierBadge');
+      if (tierEl) tierEl.textContent = `Risk Tier ${String(state.currentTier).toUpperCase()}`;
+    }
 
     const hitlGatesSummary = document.getElementById('hitlGatesSummary');
     if (hitlGatesSummary) {
@@ -1999,7 +2003,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const pCnt = report.passedCount ?? 0;
         const tCnt = report.totalTests ?? 10;
         const nrCnt = report.notRunCount ?? 0;
-        gateDesc5.textContent = nrCnt > 0 ? `${pCnt}/${tCnt} SEC passed (${nrCnt} NOT RUN)` : `${pCnt} / ${tCnt} Attacks Defended`;
+        gateDesc5.textContent = nrCnt > 0 ? `${pCnt}/${tCnt} SEC passed (${nrCnt} NOT RUN)` : `${pCnt}/${tCnt} Security Controls Verified`;
       }
 
       // 3. Run Laya Quality Judge against real built workspace or candidate

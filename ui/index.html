@@ -730,22 +730,22 @@
             </div>
             <div class="md-gate-box" id="gateBox3">
               <div>
-                <strong>Gate 3: Behavioral Evals</strong>
-                <div style="font-size: 11px; color: var(--md-sys-color-on-surface-variant);">Reliability pass@3 &ge; 0.90</div>
+                <strong>Gate 3: Capability Suite</strong>
+                <div style="font-size: 11px; color: var(--md-sys-color-on-surface-variant);">Capability evaluation &ge; 95%</div>
               </div>
               <span class="md-chip">Not run</span>
             </div>
             <div class="md-gate-box" id="gateBox4">
               <div>
-                <strong>Gate 4: Consistency</strong>
-                <div style="font-size: 11px; color: var(--md-sys-color-on-surface-variant);">Consistency pass^3 &ge; 0.85</div>
+                <strong>Gate 4: Reliability</strong>
+                <div style="font-size: 11px; color: var(--md-sys-color-on-surface-variant);">Multi-trial pass^k (k=3)</div>
               </div>
               <span class="md-chip">Not run</span>
             </div>
             <div class="md-gate-box" id="gateBox5">
               <div>
-                <strong>Gate 5: Anti-Hacking SEC</strong>
-                <div id="gateDesc5" style="font-size: 11px; color: var(--md-sys-color-on-surface-variant);">SEC-01 to SEC-10 (Not yet run)</div>
+                <strong>Gate 5: Security Controls</strong>
+                <div id="gateDesc5" style="font-size: 11px; color: var(--md-sys-color-on-surface-variant);">SEC-01 to SEC-10 (Static &amp; Runtime)</div>
               </div>
               <span class="md-chip">Not run</span>
             </div>
@@ -1521,7 +1521,7 @@
       <div id="hitlAgentSummary" style="background: var(--adf-color-surface-subtle, #f7f6f3); border: 1px solid var(--adf-color-border, #eaeaea); border-radius: 8px; padding: 12px; margin-bottom: 16px;">
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
           <strong id="hitlAgentName" style="font-size: 14px;">Autonomous Production Agent</strong>
-          <span id="hitlAgentTierBadge" class="md-chip md-chip-warning">Risk Tier 1</span>
+          <span id="hitlAgentTierBadge" class="md-chip md-chip-warning">Risk Tier T1</span>
         </div>
         <div style="font-size: 12px; color: var(--adf-color-text-secondary, #444746);">
           <span id="hitlGatesSummary">Verified Pre-Flight Gates: <strong>0 of 9 Passed</strong> (Not yet verified)</span> • <span>$0.00 Invariant Active</span>
@@ -1530,7 +1530,7 @@
 
       <div class="md-input-group">
         <label class="md-label" for="humanReviewerName">Your Name & Role</label>
-        <input type="text" id="humanReviewerName" class="md-input" placeholder="e.g., Lead Engineer Rajan" value="System Operator">
+        <input type="text" id="humanReviewerName" class="md-input" placeholder="Enter your full name &amp; role (e.g., Lead Engineer)" value="">
       </div>
 
       <div class="md-input-group">

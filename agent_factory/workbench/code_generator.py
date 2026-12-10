@@ -486,11 +486,14 @@ CLI Entrypoint for {spec.agent_id}.
 import sys
 import json
 from pathlib import Path
-from agent import run_agent
+try:
+    from .agent import run_agent
+except ImportError:
+    from agent import run_agent
 
 def main():
     if len(sys.argv) < 2:
-        print("Usage: python -m {spec.agent_id} <csv_dataset_path> [output_dir] [threshold]")
+        print("Usage: python -m src <csv_dataset_path> [output_dir] [threshold]")
         sys.exit(1)
 
     csv_path = sys.argv[1]
@@ -726,7 +729,7 @@ except ImportError:
 
 def main():
     if len(sys.argv) < 2:
-        print("Usage: python -m {spec.agent_id} <input_path> [output_dir]")
+        print("Usage: python -m src <input_path> [output_dir]")
         sys.exit(1)
     res = run_agent(sys.argv[1], sys.argv[2] if len(sys.argv) > 2 else "artifacts")
     print(json.dumps(res, indent=2))
@@ -817,7 +820,7 @@ except ImportError:
 
 def main():
     if len(sys.argv) < 2:
-        print("Usage: python -m {spec.agent_id} <input_path> [output_dir]")
+        print("Usage: python -m src <input_path> [output_dir]")
         sys.exit(1)
     res = run_agent(sys.argv[1], sys.argv[2] if len(sys.argv) > 2 else "artifacts")
     print(json.dumps(res, indent=2))
@@ -900,7 +903,7 @@ except ImportError:
 
 def main():
     if len(sys.argv) < 2:
-        print("Usage: python -m {spec.agent_id} <input_path> [output_dir]")
+        print("Usage: python -m src <input_path> [output_dir]")
         sys.exit(1)
     res = run_agent(sys.argv[1], sys.argv[2] if len(sys.argv) > 2 else "artifacts")
     print(json.dumps(res, indent=2))

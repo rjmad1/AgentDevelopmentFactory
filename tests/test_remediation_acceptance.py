@@ -113,3 +113,23 @@ def test_support_triage_and_nginx_generate_distinct_runnable_packs(tmp_path):
         assert b"\r\n" not in raw_checksums, "checksums.sha256 must use LF line endings for POSIX portability"
         manifest = json.loads(zf.read("manifest.json").decode("utf-8"))
         assert manifest["file_count"] == len(names)
+
+
+def test_data_anomaly_python_m_src_execution(tmp_path):
+    ws_mgr = WorkspaceManager(tmp_path / "workspaces")
+    d_intake = RequestIntake.process_request("Detect anomalies in CSV operational metrics.")
+    d_ws = ws_mgr.provision_workspace(d_intake.project_id)
+    CodeGenerator.generate_agent_code(d_intake.spec, d_ws["src"], archetype="data_anomaly")
+
+    fixture_dir = d_ws["root"] / "fixtures"
+    fixture_dir.mkdir(parents=True, exist_ok=True)
+    sample_csv = fixture_dir / "clean_sample.csv"
+    sample_csv.write_text("ts,latency_ms,error_rate\n2026-01-01T00:00:00Z,120,0.01\n2026-01-01T01:00:00Z,125,0.02\n", encoding="utf-8")
+
+    proc = subprocess.run(
+        [sys.executable, "-m", "src", "fixtures/clean_sample.csv", "./artifacts"],
+        cwd=str(d_ws["root"]),
+        capture_output=True,
+        text=True,
+    )
+    assert proc.returncode == 0, f"python -m src failed: {proc.stderr}"
